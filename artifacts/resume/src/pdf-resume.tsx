@@ -32,7 +32,7 @@ export function PdfResume() {
       <hr className="pdf-line" />
 
       <div className="pdf-intro">
-        <img className="pdf-photo" src="/assets/portrait-bw.jpg" alt="" />
+        <img className="pdf-photo" src="/assets/portrait-bw.jpg" alt="" width={640} height={609} />
         <div className="pdf-intro-text">
           <h1>
             НИКОЛАЙ

@@ -1,10 +1,6 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  type RefObject,
-} from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { isMobileLayout } from '../lib/viewport';
 
 export type BubbleNavItem = {
   id: string;
@@ -20,14 +16,7 @@ type BubbleNavProps = {
   onNavigate: (id: string) => void;
 };
 
-function isMobileLayout() {
-  return typeof window !== 'undefined' && window.matchMedia('(max-width: 920px)').matches;
-}
-
-function readActiveSection(
-  mainRef: RefObject<HTMLElement | null>,
-  items: BubbleNavItem[],
-) {
+function readActiveSection(mainRef: RefObject<HTMLElement | null>, items: BubbleNavItem[]) {
   const mobile = isMobileLayout();
   const root = mainRef.current;
   const y = mobile ? window.scrollY + 80 : (root?.scrollTop ?? 0) + 70;
@@ -52,28 +41,34 @@ export function BubbleNav({
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
 
-  const sync = useCallback(() => {
-    const next = readActiveSection(mainRef, items);
-    if (next && next !== activeIdRef.current) {
-      onActiveChange(next);
-    }
-  }, [items, mainRef, onActiveChange]);
-
   useEffect(() => {
+    // Скролл-спай через rAF: читаем layout максимум раз за кадр.
+    let frame = 0;
+
+    const sync = () => {
+      frame = 0;
+      const next = readActiveSection(mainRef, items);
+      if (next && next !== activeIdRef.current) onActiveChange(next);
+    };
+
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(sync);
+    };
+
     sync();
     const root = mainRef.current;
 
-    const onScroll = () => sync();
-
-    root?.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', sync, { passive: true });
+    root?.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
     return () => {
-      root?.removeEventListener('scroll', onScroll);
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', sync);
+      if (frame) cancelAnimationFrame(frame);
+      root?.removeEventListener('scroll', schedule);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
     };
-  }, [mainRef, sync]);
+  }, [mainRef, items, onActiveChange]);
 
   return (
     <nav className="bubble-nav" aria-label="Навигация по разделам">

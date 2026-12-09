@@ -43,14 +43,7 @@ import {
 import { PdfResume } from './pdf-resume';
 import { downloadCvPdf } from './download-cv-pdf';
 import { BubbleNav } from './components/bubble-nav';
-
-function isMobileClient() {
-  if (typeof window === 'undefined') return false;
-  return (
-    window.matchMedia('(pointer: coarse)').matches ||
-    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-  );
-}
+import { isMobileClient, isMobileLayout, prefersReducedMotion } from './lib/viewport';
 
 type SectionId = 'about' | 'skills' | 'experience' | 'projects' | 'contacts';
 
@@ -68,9 +61,7 @@ function HeroTypewriter() {
   const [index, setIndex] = useState(0);
   const [text, setText] = useState('');
   const [deleting, setDeleting] = useState(false);
-  const reduceMotion = useRef(
-    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  );
+  const reduceMotion = useRef(prefersReducedMotion());
 
   useEffect(() => {
     if (reduceMotion.current) {
@@ -113,13 +104,8 @@ function HeroTypewriter() {
 }
 
 function ThemeToggle() {
-  const [dark, setDark] = useState(() => {
-    try {
-      return localStorage.getItem('loomixx-theme') === 'dark';
-    } catch {
-      return false;
-    }
-  });
+  // Тему выставляет инлайн-скрипт в index.html до первой отрисовки — читаем её оттуда.
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -148,6 +134,8 @@ export default function App() {
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [modal, setModal] = useState<ModalState>(null);
+  // Макет PDF монтируем только на время экспорта: не тянем фото и разметку при загрузке.
+  const [pdfRequested, setPdfRequested] = useState(false);
   const toastTimer = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -156,11 +144,7 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), 2400);
   }, []);
 
-  const isMobileLayout = () =>
-    typeof window !== 'undefined' && window.matchMedia('(max-width: 920px)').matches;
-
-  const scrollTo = (id: SectionId) => {
-    const root = mainRef.current;
+  const scrollTo = useCallback((id: SectionId) => {
     const el = document.getElementById(id);
     if (!el) return;
     setActive(id);
@@ -172,32 +156,7 @@ export default function App() {
       return;
     }
 
-    if (!root) return;
-    root.scrollTo({ top: Math.max(0, el.offsetTop - 18), behavior: 'smooth' });
-  };
-
-  useEffect(() => {
-    const syncActive = () => {
-      const root = mainRef.current;
-      const mobile = isMobileLayout();
-      const y = mobile ? window.scrollY + 80 : (root?.scrollTop ?? 0) + 70;
-      let current: SectionId = 'about';
-      for (const item of NAV) {
-        const el = document.getElementById(item.id);
-        if (!el) continue;
-        const top = mobile ? el.getBoundingClientRect().top + window.scrollY : el.offsetTop;
-        if (top <= y) current = item.id;
-      }
-      setActive(current);
-    };
-
-    const root = mainRef.current;
-    root?.addEventListener('scroll', syncActive, { passive: true });
-    window.addEventListener('scroll', syncActive, { passive: true });
-    return () => {
-      root?.removeEventListener('scroll', syncActive);
-      window.removeEventListener('scroll', syncActive);
-    };
+    mainRef.current?.scrollTo({ top: Math.max(0, el.offsetTop - 18), behavior: 'smooth' });
   }, []);
 
   useEffect(() => {
@@ -269,15 +228,18 @@ export default function App() {
     });
   };
 
-  const onExportPdf = async () => {
+  const onExportPdf = useCallback(async () => {
     showToast('Готовлю PDF…');
+    setPdfRequested(true);
     try {
       await downloadCvPdf();
       showToast('PDF скачан');
     } catch {
       showToast('Не удалось создать PDF');
+    } finally {
+      setPdfRequested(false);
     }
-  };
+  }, [showToast]);
 
   const openProject = (id: (typeof PROJECTS)[number]['id']) => {
     const p = PROJECTS.find((x) => x.id === id);
@@ -302,16 +264,19 @@ export default function App() {
     });
   };
 
+  const handleActiveChange = useCallback((id: string) => setActive(id as SectionId), []);
+  const handleNavigate = useCallback((id: string) => scrollTo(id as SectionId), [scrollTo]);
+
   return (
     <div className="app-shell">
-      <PdfResume />
+      {pdfRequested ? <PdfResume /> : null}
 
       <BubbleNav
         items={NAV}
         activeId={active}
         mainRef={mainRef}
-        onActiveChange={(id) => setActive(id as SectionId)}
-        onNavigate={(id) => scrollTo(id as SectionId)}
+        onActiveChange={handleActiveChange}
+        onNavigate={handleNavigate}
       />
 
       <div className="sheet-frame">
@@ -322,7 +287,14 @@ export default function App() {
 
         <aside className="sidebar" aria-label="Профиль и навигация">
           <div className="portrait">
-            <img src="/assets/portrait.jpg" alt="Николай Кабенюк" />
+            <img
+              src="/assets/portrait.jpg"
+              alt="Николай Кабенюк"
+              width={640}
+              height={609}
+              fetchPriority="high"
+              decoding="async"
+            />
           </div>
           <h1 className="sidebar-name">
             Николай
@@ -506,7 +478,7 @@ export default function App() {
                   onClick={() => openProject(project.id)}
                 >
                   <div className="project-thumb">
-                    <img src={project.image} alt="" />
+                    <img src={project.image} alt="" loading="lazy" decoding="async" />
                   </div>
                   <div className="project-body">
                     <div className="project-head">

@@ -676,11 +676,6 @@ html:not(.dark) .hero-typewriter {
   gap: 6px;
 }
 
-.resume-quote cite span[lang='en'] {
-  font-weight: 500;
-  color: var(--ink-muted);
-}
-
 .resume-quote-role {
   font-family: var(--font-mono);
   font-size: 0.68rem;

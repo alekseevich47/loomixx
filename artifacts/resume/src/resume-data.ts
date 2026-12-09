@@ -32,7 +32,7 @@ export const PROJECTS = [
     title: 'Loomixx',
     desc: 'Сайт студии',
     modalTitle: 'Loomixx — сайт студии',
-    image: '/assets/project-loomixx.png',
+    image: '/assets/project-loomixx.webp',
     href: SITE,
     body: 'Публичный сайт продуктовой студии: лендинг, портфолио, тёмная/светлая тема и встроенный AI-ассистент.',
     status: 'В продакшене (на доработке)',

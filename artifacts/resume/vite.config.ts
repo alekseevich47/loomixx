@@ -29,6 +29,17 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // React отдельным чанком: длинный cache и меньше основной бандл.
+        // html2canvas/jsPDF уходят в свои чанки через dynamic import в download-cv-pdf.ts.
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('react-dom') || id.includes('node_modules/react/')) return 'react-vendor';
+          if (id.includes('scheduler')) return 'react-vendor';
+        },
+      },
+    },
   },
   server: {
     port,

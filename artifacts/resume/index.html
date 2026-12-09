@@ -18,10 +18,19 @@
     <meta property="og:url" content="https://resume.loomixx.ru/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
+    <!-- Тема до первой отрисовки: без этого светлая вспышка при загрузке в тёмной теме -->
+    <script>
+      try {
+        if (localStorage.getItem('loomixx-theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    </script>
+    <link rel="preload" as="image" href="/assets/portrait.jpg" fetchpriority="high" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@600;700&display=swap"
       rel="stylesheet"
     />
   </head>
