@@ -142,9 +142,11 @@ button {
     position: fixed;
     right: max(8px, env(safe-area-inset-right));
     top: 50%;
-    translate: 0 -50%;
+    transform: translate3d(0, -50%, 0);
     z-index: 45;
     pointer-events: none;
+    /* не привязывать к overflow/clip предков — портал в body */
+    margin: 0;
   }
 }
 
@@ -184,10 +186,10 @@ html.dark .bubble-nav {
   appearance: none;
   pointer-events: auto;
   transition:
-    height 0.8s cubic-bezier(0.22, 1, 0.36, 1),
-    background 0.55s ease,
-    opacity 0.45s ease,
-    box-shadow 0.55s ease;
+    height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.22s ease,
+    opacity 0.22s ease,
+    box-shadow 0.22s ease;
 }
 
 .bubble-nav-pill.is-active {
@@ -1128,16 +1130,14 @@ html.dark .project-thumb img {
     min-height: unset;
     flex-direction: column;
     overflow: visible;
-    -webkit-mask-image: radial-gradient(
-      circle 28px at calc(100% - 25px) 25px,
-      transparent 25px,
-      #000 26.5px
-    );
-    mask-image: radial-gradient(
-      circle 28px at calc(100% - 25px) 25px,
-      transparent 25px,
-      #000 26.5px
-    );
+    /* mask/backdrop на всём sheet — белый экран при быстром скролле */
+    -webkit-mask-image: none;
+    mask-image: none;
+    backdrop-filter: none;
+  }
+
+  .app-shell {
+    overflow-x: visible;
   }
 
   /* мягкий низ карточки → фон страницы */
@@ -1217,8 +1217,18 @@ html.dark .project-thumb img {
     scroll-behavior: auto;
   }
 
+  .main-scroll .section-block {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 480px;
+  }
+
   #about {
     scroll-margin-top: 12px;
+  }
+
+  .slime-mark {
+    animation: none;
+    will-change: auto;
   }
 
   .ribbon {
@@ -1241,19 +1251,6 @@ html.dark .project-thumb img {
     right: 3px;
     width: 40px;
     height: 40px;
-  }
-
-  .sheet {
-    -webkit-mask-image: radial-gradient(
-      circle 27px at calc(100% - 23px) 23px,
-      transparent 24px,
-      #000 25.5px
-    );
-    mask-image: radial-gradient(
-      circle 27px at calc(100% - 23px) 23px,
-      transparent 24px,
-      #000 25.5px
-    );
   }
 
   .sidebar {

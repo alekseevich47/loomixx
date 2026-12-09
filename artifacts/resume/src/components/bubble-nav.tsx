@@ -1,4 +1,5 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { startTransition, useEffect, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import type { LucideIcon } from 'lucide-react';
 import { isMobileLayout } from '../lib/viewport';
 
@@ -19,14 +20,16 @@ type BubbleNavProps = {
 function readActiveSection(mainRef: RefObject<HTMLElement | null>, items: BubbleNavItem[]) {
   const mobile = isMobileLayout();
   const root = mainRef.current;
-  const y = mobile ? window.scrollY + 80 : (root?.scrollTop ?? 0) + 70;
+  const y = mobile ? window.scrollY + Math.min(120, window.innerHeight * 0.28) : (root?.scrollTop ?? 0) + 70;
 
   let current = items[0]?.id ?? '';
   for (const item of items) {
     const el = document.getElementById(item.id);
     if (!el) continue;
-    const top = mobile ? el.getBoundingClientRect().top + window.scrollY : el.offsetTop;
-    if (top <= y) current = item.id;
+    const absTop = mobile
+      ? el.getBoundingClientRect().top + window.scrollY
+      : el.offsetTop;
+    if (absTop <= y) current = item.id;
   }
   return current;
 }
@@ -38,43 +41,63 @@ export function BubbleNav({
   onActiveChange,
   onNavigate,
 }: BubbleNavProps) {
-  const activeIdRef = useRef(activeId);
-  activeIdRef.current = activeId;
+  // Локальный active — без полного ререндера App на каждый кадр скролла
+  const [visualActive, setVisualActive] = useState(activeId);
+  const visualRef = useRef(activeId);
+  const frame = useRef(0);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // Скролл-спай через rAF: читаем layout максимум раз за кадр.
-    let frame = 0;
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    visualRef.current = activeId;
+    setVisualActive(activeId);
+  }, [activeId]);
+
+  useEffect(() => {
+    const apply = (next: string) => {
+      if (!next || next === visualRef.current) return;
+      visualRef.current = next;
+      setVisualActive(next);
+      startTransition(() => onActiveChange(next));
+    };
 
     const sync = () => {
-      frame = 0;
-      const next = readActiveSection(mainRef, items);
-      if (next && next !== activeIdRef.current) onActiveChange(next);
+      frame.current = 0;
+      apply(readActiveSection(mainRef, items));
     };
 
     const schedule = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(sync);
+      if (frame.current) return;
+      frame.current = requestAnimationFrame(sync);
     };
 
     sync();
     const root = mainRef.current;
-
     root?.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('scroll', schedule, { passive: true });
+    // iOS: во время momentum иногда лучше ловить через touchmove тоже
+    window.addEventListener('touchmove', schedule, { passive: true });
     window.addEventListener('resize', schedule, { passive: true });
+
     return () => {
-      if (frame) cancelAnimationFrame(frame);
+      if (frame.current) cancelAnimationFrame(frame.current);
       root?.removeEventListener('scroll', schedule);
       window.removeEventListener('scroll', schedule);
+      window.removeEventListener('touchmove', schedule);
       window.removeEventListener('resize', schedule);
     };
   }, [mainRef, items, onActiveChange]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <nav className="bubble-nav" aria-label="Навигация по разделам">
       <ul className="bubble-nav-list">
         {items.map((item) => {
-          const isActive = item.id === activeId;
+          const isActive = item.id === visualActive;
           return (
             <li key={item.id} className="bubble-nav-slot">
               <button
@@ -88,6 +111,7 @@ export function BubbleNav({
           );
         })}
       </ul>
-    </nav>
+    </nav>,
+    document.body,
   );
 }
