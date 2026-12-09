@@ -157,11 +157,11 @@ html.dark .bubble-nav {
 .bubble-nav-list {
   list-style: none;
   margin: 0;
-  padding: 10px 8px;
+  padding: 8px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 7px;
   pointer-events: auto;
 }
 
@@ -332,12 +332,25 @@ html.dark .bubble-nav {
   background: transparent;
   color: var(--ink-secondary);
   text-align: left;
-  transition: background 160ms ease, color 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 200ms ease, color 200ms ease;
 }
 
-.nav-item:hover {
-  background: color-mix(in srgb, var(--bg-active) 55%, transparent);
-  color: var(--ink-primary);
+@media (hover: hover) and (pointer: fine) {
+  .nav-item:hover {
+    background: color-mix(in srgb, var(--bg-active) 55%, transparent);
+    color: var(--ink-primary);
+  }
+}
+
+.nav-item:focus {
+  outline: none;
+}
+
+.nav-item:focus:not(.is-active),
+.nav-item:focus-visible:not(.is-active) {
+  background: transparent;
+  color: var(--ink-secondary);
 }
 
 .nav-item.is-active {
@@ -717,12 +730,25 @@ html:not(.dark) .hero-typewriter {
   color: var(--ink-secondary);
   font-size: 0.86rem;
   text-decoration: none;
-  transition: background 160ms ease, color 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 450ms ease, color 450ms ease, border-color 450ms ease;
 }
 
-.chip:hover {
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover {
+    background: var(--bg-active);
+    color: var(--ink-primary);
+  }
+}
+
+.chip:focus {
+  outline: none;
+}
+
+.chip.is-selected {
   background: var(--bg-active);
   color: var(--ink-primary);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 
 .chip svg {
@@ -787,14 +813,21 @@ html:not(.dark) .hero-typewriter {
   padding: 0 14px;
   font-size: 0.86rem;
   font-weight: 500;
-  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 450ms ease, border-color 450ms ease, transform 200ms ease;
 }
 
-.skill-tag:hover,
+@media (hover: hover) and (pointer: fine) {
+  .skill-tag:hover {
+    background: var(--bg-active);
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    transform: translateY(-1px);
+  }
+}
+
 .skill-tag.is-selected {
   background: var(--bg-active);
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  transform: translateY(-1px);
 }
 
 .exp-card {
@@ -1102,7 +1135,7 @@ html.dark .project-thumb img {
   font-weight: 600;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 200ms ease, transform 200ms ease;
+  transition: opacity 450ms ease, transform 450ms ease;
   max-width: min(90vw, 420px);
   text-align: center;
 }
@@ -1127,6 +1160,8 @@ html.dark .project-thumb img {
   .theme-fab {
     top: 4px;
     right: 4px;
+    width: 42px;
+    height: 42px;
   }
 
   .sheet {
@@ -1134,24 +1169,18 @@ html.dark .project-thumb img {
     min-height: unset;
     flex-direction: column;
     overflow: visible;
-    /* полный mask на длинном sheet = белый экран при скролле; вырез — локально */
-    -webkit-mask-image: none;
-    mask-image: none;
     backdrop-filter: none;
-  }
-
-  /* вырез под theme-fab без mask на всём sheet */
-  .sheet-frame::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 52px;
-    height: 52px;
-    background: var(--bg-page);
-    border-bottom-left-radius: 100%;
-    z-index: 35;
-    pointer-events: none;
+    /* круглый вырез-кольцо вокруг theme-fab (как на скрине 1) */
+    -webkit-mask-image: radial-gradient(
+      circle 28px at calc(100% - 25px) 25px,
+      transparent 26px,
+      #000 27.5px
+    );
+    mask-image: radial-gradient(
+      circle 28px at calc(100% - 25px) 25px,
+      transparent 26px,
+      #000 27.5px
+    );
   }
 
   .app-shell {

@@ -132,16 +132,22 @@ export default function App() {
   const mainRef = useRef<HTMLElement>(null);
   const [active, setActive] = useState<SectionId>('about');
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
+  const [selectedChip, setSelectedChip] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [modal, setModal] = useState<ModalState>(null);
   // Макет PDF монтируем только на время экспорта: не тянем фото и разметку при загрузке.
   const [pdfRequested, setPdfRequested] = useState(false);
   const toastTimer = useRef<number | null>(null);
+  const toastMs = 2400;
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 2400);
+    toastTimer.current = window.setTimeout(() => {
+      setToast(null);
+      setSelectedSkill(null);
+      setSelectedChip(null);
+    }, toastMs);
   }, []);
 
   const scrollTo = useCallback((id: SectionId) => {
@@ -152,6 +158,10 @@ export default function App() {
     // На мобиле скроллит документ, не .main-scroll
     if (isMobileLayout()) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // снять залипший :focus/:hover после тапа
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
       return;
     }
 
@@ -308,7 +318,10 @@ export default function App() {
                 key={item.id}
                 type="button"
                 className={`nav-item${active === item.id ? ' is-active' : ''}`}
-                onClick={() => scrollTo(item.id)}
+                onClick={(e) => {
+                  (e.currentTarget as HTMLButtonElement).blur();
+                  scrollTo(item.id);
+                }}
               >
                 <span className="nav-item-left">
                   <item.Icon size={16} />
@@ -417,6 +430,7 @@ export default function App() {
                   type="button"
                   className={`skill-tag${selectedSkill === skill.name ? ' is-selected' : ''}`}
                   onClick={() => {
+                    setSelectedChip(null);
                     setSelectedSkill(skill.name);
                     showToast(skill.tip);
                   }}
@@ -501,19 +515,57 @@ export default function App() {
               </div>
             </div>
             <div className="chips-row">
-              <button type="button" className="chip" onClick={() => showToast('Кемерово, Россия · UTC+7')}>
+              <button
+                type="button"
+                className={`chip${selectedChip === 'city' ? ' is-selected' : ''}`}
+                onClick={() => {
+                  setSelectedSkill(null);
+                  setSelectedChip('city');
+                  showToast('Кемерово, Россия · UTC+7');
+                }}
+              >
                 <MapPin size={15} />
                 <span>Кемерово, Россия</span>
               </button>
-              <a className="chip" href={`tel:${PHONE_TEL}`} onClick={onPhoneClick}>
+              <a
+                className={`chip${selectedChip === 'phone' ? ' is-selected' : ''}`}
+                href={`tel:${PHONE_TEL}`}
+                onClick={(e) => {
+                  setSelectedSkill(null);
+                  setSelectedChip('phone');
+                  if (isMobileClient()) {
+                    showToast(PHONE_DISPLAY);
+                    return;
+                  }
+                  void onPhoneClick(e);
+                }}
+              >
                 <Phone size={15} />
                 <span>{PHONE_DISPLAY}</span>
               </a>
-              <button type="button" className="chip" onClick={copyEmail}>
+              <button
+                type="button"
+                className={`chip${selectedChip === 'email' ? ' is-selected' : ''}`}
+                onClick={() => {
+                  setSelectedSkill(null);
+                  setSelectedChip('email');
+                  void copyEmail();
+                }}
+              >
                 <Mail size={15} />
                 <span>{EMAIL}</span>
               </button>
-              <a className="chip" href={TELEGRAM} target="_blank" rel="noreferrer">
+              <a
+                className={`chip${selectedChip === 'tg' ? ' is-selected' : ''}`}
+                href={TELEGRAM}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => {
+                  setSelectedSkill(null);
+                  setSelectedChip('tg');
+                  showToast('Открываю Telegram…');
+                }}
+              >
                 <Send size={15} />
                 <span>@alekseevich47</span>
               </a>
