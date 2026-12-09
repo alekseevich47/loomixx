@@ -26,6 +26,17 @@ if [[ ! -f "$DIST/index.html" ]]; then
   exit 1
 fi
 
+echo "==> build @workspace/resume (resume.loomixx.ru)"
+export PORT=4174
+export BASE_PATH=/
+pnpm --filter @workspace/resume run build
+
+RESUME_DIST="$ROOT/artifacts/resume/dist/public"
+if [[ ! -f "$RESUME_DIST/index.html" ]]; then
+  echo "ERROR: нет $RESUME_DIST/index.html — сборка резюме не удалась" >&2
+  exit 1
+fi
+
 echo "==> build @workspace/api-server"
 pnpm --filter @workspace/api-server run build
 
@@ -63,5 +74,8 @@ sudo systemctl reload nginx
 
 echo "OK → https://loomixx.ru"
 echo "    static: $DIST"
+echo "    resume: $RESUME_DIST → https://resume.loomixx.ru"
 echo "    api:    $API_DIST (systemd: ${API_SERVICE})"
 echo "    check:  curl -sS https://loomixx.ru/api/healthz"
+echo "            curl -sS -o /dev/null -w '%{http_code}\n' https://resume.loomixx.ru/"
+echo "    nginx:  один раз подключи deploy/nginx-resume.conf для resume.loomixx.ru"

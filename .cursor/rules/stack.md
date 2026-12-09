@@ -7,7 +7,7 @@ alwaysApply: true
 
 ## Product
 
-Loomixx — публичный сайт продуктовой студии: лендинг, услуги, портфолио концептов, «О студии», контакт.
+Loomixx — публичный сайт продуктовой студии: лендинг, услуги, портфолио (рабочие продукты + концепты), «О студии», контакт.
 Язык UI — **русский**. Позиционирование: под задачу клиента, сайты / веб-приложения / мини-приложения (мессенджеры).
 
 Это **не** Beauty+ mini-app/CRM. Beauty+ описан отдельно в `stack_app.md` и живёт в другом контуре/репо-плане.
@@ -26,6 +26,7 @@ Loomixx — публичный сайт продуктовой студии: л�
 | Path | Package | Role |
 | ---- | ------- | ---- |
 | `artifacts/loomixx` | `@workspace/loomixx` | Публичный сайт студии (основной продукт этого репо) |
+| `artifacts/resume` | `@workspace/resume` | Интерактивное резюме Николая → `resume.loomixx.ru` |
 | `artifacts/api-server` | `@workspace/api-server` | Express API (`/api/*`) |
 | `artifacts/mockup-sandbox` | `@workspace/mockup-sandbox` | Песочница мокапов (dev); **не билдить и не отдавать на прод** |
 | `lib/api-spec` | `@workspace/api-spec` | OpenAPI + Orval codegen (задел под API) |
@@ -42,9 +43,10 @@ Loomixx — публичный сайт продуктовой студии: л�
 | `/` | Главная |
 | `/services` | Услуги |
 | `/projects` | Список проектов (+ фильтр категорий) |
-| `/projects/:slug` | Карточка концепта |
+| `/projects/:slug` | Карточка проекта (кейс / концепт) |
 | `/about` | Студия |
 | `/contact` | Контакт (демо-форма) |
+| меню «Резюме» | внешняя ссылка → `https://resume.loomixx.ru` (отдельный SPA `@workspace/resume`) |
 | `*` | 404 |
 
 Роутер: **wouter** (`WouterRouter` + `base` из `import.meta.env.BASE_URL` + `hook={useViewTransitionLocation}`). Layout: **один** `Shell` над `Switch` = Header + outlet (`main` страницы) + Footer (+ `AiDock` всегда); страницы рендерят только `<main>`, без собственного `Shell`. На `/` — `Shell home={true}` без Footer (`location === '/'`).
@@ -89,7 +91,7 @@ Loomixx — публичный сайт продуктовой студии: л�
 | Server state | TanStack Query (`QueryClientProvider` уже в `App`) |
 | Forms | React Hook Form + Zod (готово в deps; контакт пока нативный form) |
 | Icons | lucide-react |
-| Motion | framer-motion — `HeroRotatingPhrase`; **SplashScreen** (вход); **BlurText** (react-bits); AI dock open/close; AI placeholder typewriter (`useTypewriterPlaceholder`: старт с пустой строки, печать только после open/`enabled`); `useReducedMotion` везде; **route transitions** — View Transitions API (`useViewTransitionLocation`), не AnimatePresence на страницах; прочие UI — CSS transitions |
+| Motion | framer-motion — `HeroRotatingPhrase`; **SplashScreen** (вход); **BlurText** (react-bits); AI dock open/close; AI placeholder typewriter (`useTypewriterPlaceholder`: старт с пустой строки, печать только после open/`enabled`); `ProjectMediaGallery` (crossfade + tip bounce + lightbox); `DemoWaveButton` (SVG displacement + ripples); `useReducedMotion` везде; **route transitions** — View Transitions API (`useViewTransitionLocation`), не AnimatePresence на страницах; прочие UI — CSS transitions |
 | Theme | class `dark` на `<html>`, ключ `localStorage`: `loomixx-theme` |
 
 **Шрифты:** Unbounded (display/brand), Manrope (body), DM Mono (eyebrows/meta).  
@@ -176,7 +178,20 @@ Loomixx — публичный сайт продуктовой студии: л�
   - классы: `.selection-brush-layer` (`z-index:50`, `mix-blend-mode:multiply` / dark `soft-light`), `.selection-brush-path`, `.selection-brush-path--wisp`;
   - для AI: `contenteditable` + `.ai-msg-body` — DOM Range; brush поверх оверлея.
 - Тесты/e2e-хуки: стабильные `data-testid` на ключевых ссылках и форме (`link-brand`, `form-contact`, …).
-- Контент портфолио сейчас **захардкожен** в `App.tsx` (`projects`, `serviceItems`) — при росте вынести в модуль данных / API, не размазывать по компонентам.
+- Контент портфолио сейчас **захардкожен** в `App.tsx` (`projects: Project[]`, `serviceItems`) — при росте вынести в модуль данных / API, не размазывать по компонентам.
+- Тип `Project` в `App.tsx`: базовые поля карточки (`slug`, `title`, `type`, `year`, `color`, `category`, `headline`, `desc`) + опциональные поля кейса (`format`, `status`, `focus`, `about[]`, `approach`, `coverImage`, `gallery[]`). В `ProjectDetail` для отсутствующих полей — дефолты концепта (`Самостоятельная концепция` и т.д.).
+- Карточка списка: `title` + `type` (подпись); обложка meta = `type` · `year` (CSS `uppercase` → теги вроде «ВЕБ-ПРИЛОЖЕНИЕ · МЕССЕНДЖЕР»); при `coverImage` — фото-обложка (`.project-cover--photo`), иначе mock-device + `headline`.
+- **Первый проект** `slug: tennis` — «Теннисная секция — ритм школы»: **рабочий продукт** (не концепт). Категория фильтра `Веб-приложения`; format `Веб-приложение · MAX / Telegram`; status `Рабочий продукт`. Остальные позиции — концепты.
+- Медиа tennis: `public/assets/projects/tennis/` — исходники PNG + WebP (`preview.webp` 1600×900 для карточки; `modal_1..3.webp` 2400×900 для кейса). На сайте только WebP; после замены PNG — пересобрать WebP (sharp).
+- Кейс tennis gallery: `ProjectMediaGallery` (`src/components/project-media-gallery.tsx`):
+  - автосмена 5с; progress снизу — градиент elapsed `#238ad1` → leading/now `#016bb5` (`width`);
+  - активная точка `#016bb5` + infinite gradient flow (не паузить на hover фото);
+  - tip-полоска сверху «Наведите, чтобы приостановить…»: spring bounce вниз → hold 3с → bounce вверх; hover tip/кадра — пауза remaining;
+  - клик по кадру → fullscreen lightbox без автосмены + миниатюры;
+  - `prefers-reduced-motion` — без tip/autoplay. Классы `.project-gallery*`, `.project-lightbox*`.
+- Aside tennis: `DemoWaveButton` (`src/components/demo-wave-button.tsx`) — «Открыть демоверсию», градиент на `#238ad1`/`#016bb5`; hover: ripple-кольца у курсора + SVG `feDisplacementMap` искажает текст; leave — плавный fade; click пока no-op. Классы `.demo-wave-btn*`.
+- Хедер кейса tennis: `descContent` с инлайн-брендами `BrandInline` (лого `public/assets/max_logo.webp` с прозрачным фоном, `telegram_logo.webp` + bold gradient: MAX cyan→blue→violet, Telegram `#37AEE2`→`#1E96C8`). Не ставить `background:#000` на `.brand-inline--max` — исходный PNG чёрный, WebP уже с alpha. У `.brand-inline__name` `line-height` > 1 и padding снизу — иначе descenders (`g`) клипаются `background-clip:text`. Plain `desc` — текстовый fallback.
+- Синхрон с AI: `artifacts/api-server/src/ai/knowledge.ts` § Портфолио — tennis как рабочий продукт; концепты не выдавать за клиентские кейсы.
 - `serviceItems` 03: **Мини-приложения** (не нативные iOS/Android) — заказы/записи/каталоги/ЛК в мессенджере; details: сценарии взаимодействия, дизайн мини-приложения, интеграции с CRM и сервисами.
 
 ## Security
@@ -196,11 +211,11 @@ Loomixx — публичный сайт продуктовой студии: л�
 
 ## Infra (прод)
 
-- **Домен:** `loomixx.ru` (+ `www.loomixx.ru`). Beauty+ хосты (`beauty.*` / `beautyadm.*` из `stack_app.md`) сюда не переносить.
+- **Домен:** `loomixx.ru` (+ `www.loomixx.ru`), резюме — `resume.loomixx.ru` (статика `@workspace/resume`, nginx: `deploy/nginx-resume.conf`). Beauty+ хосты (`beauty.*` / `beautyadm.*` из `stack_app.md`) сюда не переносить.
 - **Код на VPS:** `/var/www/loomixx` (git clone репозитория).
 - **Прод сейчас — только статика:** nginx отдаёт `artifacts/loomixx/dist/public`. Node/`api-server` на проде **не обязателен**, пока нет реальных эндпоинтов кроме задела.
 - **Nginx (паттерн VPS как у calc/shashlik):** HTTP `:80` → ACME + редирект HTTPS; HTTPS `listen 127.0.0.1:8443 ssl` (внешний TLS/терминация на хосте). SPA: `try_files $uri $uri/ /index.html`. Кэш: `/assets/` долго (хэши Vite), `index.html` — `no-cache`. Конфиг сайта: `/etc/nginx/sites-available/loomixx`.
-- **Деплой:** корневой `./deploy.sh` на сервере — `git pull` → `pnpm install --frozen-lockfile` → `PORT=4173 BASE_PATH=/ pnpm --filter @workspace/loomixx run build` → `nginx -t` + reload. После ребута VPS билд заново не нужен: nginx + уже собранный `dist/` достаточны.
+- **Деплой:** корневой `./deploy.sh` на сервере — `git pull` → `pnpm install --frozen-lockfile` → build `@workspace/loomixx` + `@workspace/resume` + `api-server` → restart API → `nginx -t` + reload. После ребута VPS билд заново не нужен: nginx + уже собранный `dist/` достаточны. Один раз: DNS A/AAAA `resume` → VPS и server-блок из `deploy/nginx-resume.conf`.
 - **Локально:** Vite frontend (+ Express API при работе с API). Сборка без env упадёт — всегда передавать `PORT` и `BASE_PATH`.
 - **Git:** `.gitignore` — `node_modules/`, `dist/`, `graphify-out/`, `*.tsbuildinfo`, `.env*`. Не коммитить сборки и зависимости.
 - Observability: pino на API (когда подключён); клиентский error boundary + console.
@@ -223,6 +238,6 @@ Loomixx — публичный сайт продуктовой студии: л�
 - ✅ На проде собирать только `@workspace/loomixx`; env билда — в `deploy.sh`.
 - ❌ Не подменять стек на Nest/Next/Turborepo «по привычке» из `stack_app.md`.
 - ❌ Не коммитить секреты, `node_modules`, `dist`, `graphify-out`; не отключать `minimumReleaseAge`.
-- ❌ Не выдавать концепты портфолио за клиентские кейсы в копирайте.
+- ❌ Не выдавать **концепты** портфолио за клиентские кейсы в копирайте. Исключение: `tennis` — рабочий продукт; его статус и копирайт кейса не откатывать к «концепту».
 - ❌ Не подключать `@workspace/db` в API «на будущее» без реальных запросов — пустой импорт уронит процесс без `DATABASE_URL`.
 - ❌ Не вешать заглушку `loomixx.ru` в `default` nginx — ломает ACME/Let's Encrypt.

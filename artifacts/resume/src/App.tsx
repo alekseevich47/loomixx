@@ -1,0 +1,600 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Briefcase,
+  ChevronRight,
+  Code2,
+  Download,
+  Github,
+  LayoutGrid,
+  Lightbulb,
+  Mail,
+  MapPin,
+  Moon,
+  Phone,
+  Send,
+  Star,
+  Sun,
+  UserRound,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+
+import {
+  EMAIL,
+  EXPERIENCE,
+  GITHUB,
+  HERO_PHRASES,
+  PHONE_DISPLAY,
+  PHONE_TEL,
+  PROJECTS,
+  SITE,
+  SKILLS,
+  TELEGRAM,
+} from './resume-data';
+import { PdfResume } from './pdf-resume';
+import { downloadCvPdf } from './download-cv-pdf';
+import { BubbleNav } from './components/bubble-nav';
+
+function isMobileClient() {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(pointer: coarse)').matches ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+  );
+}
+
+type SectionId = 'about' | 'skills' | 'experience' | 'projects' | 'contacts';
+
+const NAV: { id: SectionId; label: string; Icon: LucideIcon }[] = [
+  { id: 'about', label: 'Обо мне', Icon: UserRound },
+  { id: 'skills', label: 'Навыки', Icon: Code2 },
+  { id: 'experience', label: 'Опыт', Icon: Briefcase },
+  { id: 'projects', label: 'Проекты', Icon: LayoutGrid },
+  { id: 'contacts', label: 'Контакты', Icon: Mail },
+];
+
+type ModalState = { title: string; body: ReactNode } | null;
+
+function HeroTypewriter() {
+  const [index, setIndex] = useState(0);
+  const [text, setText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const reduceMotion = useRef(
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+
+  useEffect(() => {
+    if (reduceMotion.current) {
+      setText(HERO_PHRASES[0]);
+      return;
+    }
+
+    const full = HERO_PHRASES[index];
+    const typingMs = deleting ? 36 : 58;
+    const pauseEnd = 1600;
+    const pauseStart = 420;
+
+    if (!deleting && text === full) {
+      const t = window.setTimeout(() => setDeleting(true), pauseEnd);
+      return () => window.clearTimeout(t);
+    }
+
+    if (deleting && text === '') {
+      const t = window.setTimeout(() => {
+        setDeleting(false);
+        setIndex((i) => (i + 1) % HERO_PHRASES.length);
+      }, pauseStart);
+      return () => window.clearTimeout(t);
+    }
+
+    const t = window.setTimeout(() => {
+      const next = deleting ? full.slice(0, text.length - 1) : full.slice(0, text.length + 1);
+      setText(next);
+    }, typingMs);
+
+    return () => window.clearTimeout(t);
+  }, [text, deleting, index]);
+
+  return (
+    <em className="hero-typewriter" aria-live="polite">
+      {text}
+      <span className="hero-typewriter-caret" aria-hidden />
+    </em>
+  );
+}
+
+function ThemeToggle() {
+  const [dark, setDark] = useState(() => {
+    try {
+      return localStorage.getItem('loomixx-theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+    try {
+      localStorage.setItem('loomixx-theme', dark ? 'dark' : 'light');
+    } catch {
+      /* ignore */
+    }
+  }, [dark]);
+
+  return (
+    <button
+      type="button"
+      className="theme-fab"
+      aria-label={dark ? 'Светлая тема' : 'Тёмная тема'}
+      onClick={() => setDark((v) => !v)}
+    >
+      {dark ? <Sun size={17} /> : <Moon size={17} />}
+    </button>
+  );
+}
+
+export default function App() {
+  const mainRef = useRef<HTMLElement>(null);
+  const [active, setActive] = useState<SectionId>('about');
+  const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [modal, setModal] = useState<ModalState>(null);
+  const toastTimer = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2400);
+  }, []);
+
+  const isMobileLayout = () =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 920px)').matches;
+
+  const scrollTo = (id: SectionId) => {
+    const root = mainRef.current;
+    const el = document.getElementById(id);
+    if (!el) return;
+    setActive(id);
+
+    // На мобиле скроллит документ, не .main-scroll
+    if (isMobileLayout()) {
+      const top = el.getBoundingClientRect().top + window.scrollY - 12;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      return;
+    }
+
+    if (!root) return;
+    root.scrollTo({ top: Math.max(0, el.offsetTop - 18), behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    const syncActive = () => {
+      const root = mainRef.current;
+      const mobile = isMobileLayout();
+      const y = mobile ? window.scrollY + 80 : (root?.scrollTop ?? 0) + 70;
+      let current: SectionId = 'about';
+      for (const item of NAV) {
+        const el = document.getElementById(item.id);
+        if (!el) continue;
+        const top = mobile ? el.getBoundingClientRect().top + window.scrollY : el.offsetTop;
+        if (top <= y) current = item.id;
+      }
+      setActive(current);
+    };
+
+    const root = mainRef.current;
+    root?.addEventListener('scroll', syncActive, { passive: true });
+    window.addEventListener('scroll', syncActive, { passive: true });
+    return () => {
+      root?.removeEventListener('scroll', syncActive);
+      window.removeEventListener('scroll', syncActive);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!modal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModal(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modal]);
+
+  const copyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(EMAIL);
+    } catch {
+      /* ignore */
+    }
+    showToast('E-mail скопирован');
+  };
+
+  const onPhoneClick = async (e: MouseEvent<HTMLAnchorElement>) => {
+    if (isMobileClient()) return; // tel: → звонок
+    e.preventDefault();
+    try {
+      await navigator.clipboard.writeText(PHONE_DISPLAY);
+    } catch {
+      /* ignore */
+    }
+    showToast('Номер скопирован');
+  };
+
+  const openSkillsModal = () => {
+    setModal({
+      title: 'Все навыки',
+      body: (
+        <>
+          <p>
+            <strong>AI и визуал:</strong> AI-coding (Cursor, ChatGPT, DeepSeek), нейросети, Rive, Photoshop,
+            промпт-инжиниринг.
+          </p>
+          <p>
+            <strong>Продукт:</strong> постановка задачи, UX, сборка MVP, деплой на VPS, доведение до продакшена.
+          </p>
+          <p>
+            <strong>База:</strong> HTML / CSS / JS, React/Node, Kotlin и другое — быстрое освоение новых инструментов.
+          </p>
+          <p>
+            Я не классический вид вымирающих программистов — я AI-разработчик: собираю рабочие продукты с сильной
+            AI-опорой и быстро учусь тому, чего не хватает задаче.
+          </p>
+        </>
+      ),
+    });
+  };
+
+  const openExpModal = () => {
+    setModal({
+      title: 'Опыт — Loomixx',
+      body: (
+        <>
+          <p>
+            <strong>Роль:</strong> {EXPERIENCE.role}
+          </p>
+          {EXPERIENCE.paragraphs.map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+        </>
+      ),
+    });
+  };
+
+  const onExportPdf = async () => {
+    showToast('Готовлю PDF…');
+    try {
+      await downloadCvPdf();
+      showToast('PDF скачан');
+    } catch {
+      showToast('Не удалось создать PDF');
+    }
+  };
+
+  const openProject = (id: (typeof PROJECTS)[number]['id']) => {
+    const p = PROJECTS.find((x) => x.id === id);
+    if (!p) return;
+    setModal({
+      title: p.modalTitle,
+      body: (
+        <>
+          <p>{p.body}</p>
+          <p>
+            <strong>Статус:</strong> {p.status}
+          </p>
+          {p.href ? (
+            <p style={{ marginTop: 16 }}>
+              <a className="btn-write" href={p.href} target="_blank" rel="noreferrer">
+                Открыть <ArrowUpRight size={15} />
+              </a>
+            </p>
+          ) : null}
+        </>
+      ),
+    });
+  };
+
+  return (
+    <div className="app-shell">
+      <PdfResume />
+
+      <BubbleNav
+        items={NAV}
+        activeId={active}
+        mainRef={mainRef}
+        onActiveChange={(id) => setActive(id as SectionId)}
+        onNavigate={(id) => scrollTo(id as SectionId)}
+      />
+
+      <div className="sheet-frame">
+        <ThemeToggle />
+        <div className="sheet">
+        <div className="ribbon ribbon--hero" aria-hidden />
+        <div className="ribbon ribbon--foot" aria-hidden />
+
+        <aside className="sidebar" aria-label="Профиль и навигация">
+          <div className="portrait">
+            <img src="/assets/portrait.jpg" alt="Николай Кабенюк" />
+          </div>
+          <h1 className="sidebar-name">
+            Николай
+            <br />
+            Кабенюк
+          </h1>
+          <p className="sidebar-role">AI-разработчик · основатель Loomixx</p>
+
+          <nav className="nav-list" aria-label="Разделы резюме">
+            {NAV.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`nav-item${active === item.id ? ' is-active' : ''}`}
+                onClick={() => scrollTo(item.id)}
+              >
+                <span className="nav-item-left">
+                  <item.Icon size={16} />
+                  <span>{item.label}</span>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            ))}
+          </nav>
+
+          <div className="sidebar-actions">
+            <button
+              type="button"
+              className="btn-download"
+              onClick={() => {
+                void onExportPdf();
+              }}
+            >
+              <Download size={16} />
+              Скачать резюме (PDF)
+            </button>
+            <div className="social-row">
+              <a className="social-btn social-btn--site" href={SITE} target="_blank" rel="noreferrer" aria-label="Мой сайт">
+                <span className="slime-mark slime-mark--sm" aria-hidden>
+                  l
+                </span>
+              </a>
+              <a
+                className="social-btn social-btn--telegram"
+                href={TELEGRAM}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Telegram"
+              >
+                <Send size={16} className="tg-plane" />
+              </a>
+              <a className="social-btn" href={GITHUB} target="_blank" rel="noreferrer" aria-label="GitHub">
+                <Github size={16} />
+              </a>
+            </div>
+          </div>
+        </aside>
+
+        <main className="main-scroll" ref={mainRef} id="mainScroll">
+          <section id="about" data-section="about">
+            <div className="status-pill">
+              <Lightbulb className="status-bulb" size={14} aria-hidden />
+              <span>Открыт к новым возможностям</span>
+            </div>
+            <h2 className="hero-title">
+              Собираю цифровые продукты
+              <br />
+              <HeroTypewriter />
+            </h2>
+            <p className="hero-summary">
+              AI-разработчик с продуктовым мышлением: быстро учусь, адаптируюсь к новым обстоятельствам, осваиваю новые
+              инструменты и довожу идеи до продакшна.
+            </p>
+            <p className="hero-summary">
+              Убеждён, что в настоящее время AI — главный драйвер эволюции современных продуктов; именно искусственный
+              интеллект сегодня задаёт вектор развития технологий, приближая индустрию к совершенству.
+            </p>
+            <div className="quote-stack" aria-label="Цитаты">
+              <blockquote className="resume-quote">
+                <p>
+                  «Написание кода — это не цель инженера-программиста, это всего лишь одна из задач, которую может
+                  автоматизировать ИИ. Поиск и решение проблем — вот незаменимая цель инженера».
+                </p>
+                <footer>
+                  <span className="resume-quote-mark" aria-hidden />
+                  <cite>
+                    Дженсен Хуанг
+                    <span className="resume-quote-role">CEO NVIDIA</span>
+                  </cite>
+                </footer>
+              </blockquote>
+              <blockquote className="resume-quote">
+                <p>
+                  «Мы придём к тому, что код в наших приложениях будут писать ИИ-инженеры вместо людей».
+                </p>
+                <footer>
+                  <span className="resume-quote-mark" aria-hidden />
+                  <cite>
+                    Марк Цукерберг
+                    <span className="resume-quote-role">CEO Meta</span>
+                  </cite>
+                </footer>
+              </blockquote>
+            </div>
+          </section>
+
+          <section className="section-block" id="skills" data-section="skills">
+            <div className="section-header">
+              <div className="section-title-wrap">
+                <Star size={16} />
+                <h3 className="section-title">Ключевые навыки</h3>
+              </div>
+              <button type="button" className="link-more" onClick={openSkillsModal}>
+                Все навыки →
+              </button>
+            </div>
+            <div className="skills-grid">
+              {SKILLS.map((skill) => (
+                <button
+                  key={skill.name}
+                  type="button"
+                  className={`skill-tag${selectedSkill === skill.name ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    setSelectedSkill(skill.name);
+                    showToast(skill.tip);
+                  }}
+                >
+                  {skill.name}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="section-block" id="experience" data-section="experience">
+            <div className="section-header">
+              <div className="section-title-wrap">
+                <Briefcase size={16} />
+                <h3 className="section-title">Опыт</h3>
+              </div>
+              <button type="button" className="link-more" onClick={openExpModal}>
+                Подробнее →
+              </button>
+            </div>
+            <button type="button" className="exp-card" onClick={openExpModal}>
+              <div className="exp-top">
+                <div className="exp-company-wrap">
+                  <div className="slime-mark slime-mark--exp" aria-hidden>
+                    l
+                  </div>
+                  <div>
+                    <h4 className="exp-company">Loomixx</h4>
+                    <p className="exp-role">Основатель · AI-разработчик</p>
+                  </div>
+                </div>
+                <span className="exp-date">2025 — н.в.</span>
+              </div>
+              <ul className="exp-bullets">
+                <li>Запуск и сопровождение продуктов в продакшене</li>
+                <li>Сборка интерфейсов и логики с AI-стеком</li>
+                <li>Дизайн, визуал, деплой и общение с клиентами</li>
+              </ul>
+            </button>
+          </section>
+
+          <section className="section-block" id="projects" data-section="projects">
+            <div className="section-header">
+              <div className="section-title-wrap">
+                <LayoutGrid size={16} />
+                <h3 className="section-title">Проекты</h3>
+              </div>
+              <a className="link-more" href={`${SITE}/projects`} target="_blank" rel="noreferrer">
+                На сайте →
+              </a>
+            </div>
+            <div className="projects-grid">
+              {PROJECTS.map((project) => (
+                <button
+                  key={project.id}
+                  type="button"
+                  className="project-card"
+                  onClick={() => openProject(project.id)}
+                >
+                  <div className="project-thumb">
+                    <img src={project.image} alt="" />
+                  </div>
+                  <div className="project-body">
+                    <div className="project-head">
+                      <h4 className="project-title">{project.title}</h4>
+                      <span className="launch-btn" aria-hidden>
+                        <ArrowUpRight size={14} />
+                      </span>
+                    </div>
+                    <p className="project-desc">{project.desc}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section id="contacts" data-section="contacts" className="section-block">
+            <div className="section-header">
+              <div className="section-title-wrap">
+                <Mail size={16} />
+                <h3 className="section-title">Контакты</h3>
+              </div>
+            </div>
+            <div className="chips-row">
+              <button type="button" className="chip" onClick={() => showToast('Кемерово, Россия · UTC+7')}>
+                <MapPin size={15} />
+                <span>Кемерово, Россия</span>
+              </button>
+              <a className="chip" href={`tel:${PHONE_TEL}`} onClick={onPhoneClick}>
+                <Phone size={15} />
+                <span>{PHONE_DISPLAY}</span>
+              </a>
+              <button type="button" className="chip" onClick={copyEmail}>
+                <Mail size={15} />
+                <span>{EMAIL}</span>
+              </button>
+              <a className="chip" href={TELEGRAM} target="_blank" rel="noreferrer">
+                <Send size={15} />
+                <span>@alekseevich47</span>
+              </a>
+            </div>
+            <div className="contact-card">
+              <div className="contact-card-left">
+                <Send size={20} />
+                <div>
+                  <h3 className="contact-card-title">Заинтересовали мои способности?</h3>
+                  <p className="contact-card-sub">Буду ждать Вашего отклика</p>
+                </div>
+              </div>
+              <a className="btn-write" href={TELEGRAM} target="_blank" rel="noreferrer">
+                Написать <ArrowRight size={15} />
+              </a>
+            </div>
+            <p className="footer-legal">
+              © {new Date().getFullYear()} Николай Кабенюк ·{' '}
+              <a href={SITE} target="_blank" rel="noreferrer">
+                loomixx.ru
+              </a>
+            </p>
+          </section>
+        </main>
+        </div>
+      </div>
+
+      {modal ? (
+        <div className="modal-backdrop" role="presentation" onClick={() => setModal(null)}>
+          <div
+            className="modal-box"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="resume-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <h3 className="modal-title" id="resume-modal-title">
+                {modal.title}
+              </h3>
+              <button type="button" className="modal-close" aria-label="Закрыть" onClick={() => setModal(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body">{modal.body}</div>
+          </div>
+        </div>
+      ) : null}
+
+      <div className={`toast${toast ? ' is-visible' : ''}`} role="status" aria-live="polite">
+        {toast}
+      </div>
+    </div>
+  );
+}

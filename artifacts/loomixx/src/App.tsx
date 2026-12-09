@@ -1,9 +1,11 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { AiDock } from '@/components/ai-assistant';
 import { HeroOrbitScene } from '@/components/hero-orbit-scene';
 import { HeroRotatingPhrase } from '@/components/hero-rotating-phrase';
+import { DemoWaveButton } from '@/components/demo-wave-button';
+import { ProjectMediaGallery } from '@/components/project-media-gallery';
 import { SplashScreen } from '@/components/splash-screen';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -16,19 +18,116 @@ import { useViewTransitionLocation } from '@/hooks/use-view-transition-location'
 
 const queryClient = new QueryClient();
 
-const projects = [
-  { slug: 'forma', title: 'Forma — пространство формы', type: 'Сайт · Айдентика', year: 'Концепт', color: '#e9c8b3', category: 'Сайты', headline: 'Форма, которая говорит за себя', desc: 'Концепция сайта для студии предметного дизайна: тактильная типографика, спокойный ритм и место для самих объектов.' },
+type Project = {
+  slug: string;
+  title: string;
+  /** Подпись под заголовком карточки + левый тег на обложке */
+  type: string;
+  /** Правый тег на обложке (концепт / мессенджер и т.п.) */
+  year: string;
+  color: string;
+  category: string;
+  headline: string;
+  /** Plain-text описание (a11y / fallback) */
+  desc: string;
+  /** Rich-описание в хедере кейса (логотипы, градиенты) */
+  descContent?: ReactNode;
+  /** Обложка списка `/projects` (WebP) */
+  coverImage?: string;
+  /** Слайды кейса (WebP); автосмена 3с + lightbox */
+  gallery?: string[];
+  format?: string;
+  status?: string;
+  focus?: string;
+  about?: string[];
+  approach?: string;
+};
+
+const ASSET_BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+
+function BrandInline({
+  name,
+  logoSrc,
+  brand,
+}: {
+  name: string;
+  logoSrc: string;
+  brand: 'max' | 'telegram';
+}) {
+  return (
+    <span className={`brand-inline brand-inline--${brand}`}>
+      <img className="brand-inline__logo" src={logoSrc} alt="" width={15} height={15} decoding="async" />
+      <strong className={`brand-inline__name brand-inline__name--${brand}`}>{name}</strong>
+    </span>
+  );
+}
+
+const tennisDescContent = (
+  <>
+    Мини-приложение в мессенджерах{' '}
+    <BrandInline
+      name="MAX"
+      brand="max"
+      logoSrc={`${ASSET_BASE}assets/max_logo.webp`}
+    />
+    {' '}и{' '}
+    <BrandInline
+      name="Telegram"
+      brand="telegram"
+      logoSrc={`${ASSET_BASE}assets/telegram_logo.webp`}
+    />
+    {' '}
+    для секции настольного тенниса: запись на тренировки, абонемент, лента, турнир и рейтинг — без чатов, таблиц и разрозненных ссылок.
+  </>
+);
+
+const DEFAULT_PROJECT_STATUS = 'Самостоятельная концепция';
+const DEFAULT_PROJECT_ABOUT_MORE =
+  'В этом концепте мы исследуем, как ясная структура, выразительная визуальная система и внимание к повседневному сценарию могут сделать цифровой продукт живым и понятным.';
+const DEFAULT_PROJECT_APPROACH =
+  'Сначала формулируем главное действие пользователя, затем выстраиваем вокруг него интерфейс. Всё остальное — типографика, детали, переходы — поддерживает этот сценарий, а не спорит с ним.';
+
+const projects: Project[] = [
+  {
+    slug: 'tennis',
+    title: 'Теннисная секция — ритм школы',
+    type: 'Веб-приложение',
+    year: 'Мессенджер',
+    color: '#c8d6b4',
+    category: 'Веб-приложения',
+    headline: 'Запись, рейтинг и жизнь секции — в одном окне',
+    desc: 'Мини-приложение в мессенджерах MAX и Telegram для секции настольного тенниса: запись на тренировки, абонемент, лента, турнир и рейтинг — без чатов, таблиц и разрозненных ссылок.',
+    descContent: tennisDescContent,
+    format: 'Веб-приложение · MAX / Telegram',
+    status: 'Рабочий продукт',
+    focus: 'Веб-приложения',
+    about: [
+      'Цифровая «домашняя база» секции: всё, что раньше жило в переписках и таблицах, собрано вокруг одного сценария прямо в мессенджере — прийти на тренировку и оставаться в курсе жизни клуба.',
+      'Структура, спокойный ритм интерфейса и внимание к повседневным действиям игрока делают продукт понятным с первого открытия.',
+    ],
+    approach:
+      'Сначала зафиксировали главное действие — запись на тренировку и работу с абонементом. Вокруг него выстроили ленту, турнир, рейтинг и магазин так, чтобы они поддерживали сценарий, а не конкурировали с ним.',
+    coverImage: `${ASSET_BASE}assets/projects/tennis/preview.webp`,
+    gallery: [
+      `${ASSET_BASE}assets/projects/tennis/modal_1.webp`,
+      `${ASSET_BASE}assets/projects/tennis/modal_2.webp`,
+      `${ASSET_BASE}assets/projects/tennis/modal_3.webp`,
+    ],
+  },
   { slug: 'northline', title: 'Northline — новые маршруты', type: 'Веб-приложение', year: 'Концепт', color: '#c4d8d2', category: 'Веб-приложения', headline: 'Планируйте путь, а не вкладки', desc: 'Прототип сервиса для планирования небольших путешествий — от первого сохранённого места до собранного маршрута.' },
   { slug: 'morrow', title: 'Morrow — забота каждый день', type: 'Мобильное приложение', year: 'Концепт', color: '#d3c9eb', category: 'Приложения', headline: 'Небольшие привычки. Большая опора.', desc: 'Мобильный продукт о бережной заботе о себе: дневной ритм, короткие практики и интерфейс без давления.' },
   { slug: 'sreda', title: 'Среда — вещи с историей', type: 'Интернет-магазин', year: 'Концепт', color: '#e7da9f', category: 'Сайты', headline: 'Предметы, которые остаются', desc: 'Цифровая витрина для коллекции винтажных предметов — с характером каталога и ясностью современного магазина.' },
 ];
+
+const RESUME_URL = 'https://resume.loomixx.ru';
 
 const navItems = [
   { href: '/', text: 'Главная' },
   { href: '/services', text: 'Услуги' },
   { href: '/projects', text: 'Проекты' },
   { href: '/about', text: 'Студия' },
-];
+  { href: RESUME_URL, text: 'Резюме', external: true },
+] as const;
 
 function ThemeToggle() {
   const [dark, setDark] = useState(() => {
@@ -50,7 +149,29 @@ function Header() {
       <div className="container-wide topbar-inner">
         <Link href="/" className="brand" data-testid="link-brand"><span className="brand-mark">l</span><span>loomixx</span></Link>
         <nav className={`nav-links ${menuOpen ? 'open' : ''}`} aria-label="Основная навигация">
-          {navItems.map((item) => <Link key={item.href} href={item.href} className={`nav-link ${location === item.href || (item.href === '/projects' && location.startsWith('/projects/')) ? 'active' : ''}`} data-testid={`link-nav-${item.href === '/' ? 'home' : item.href.slice(1)}`}>{item.text}</Link>)}
+          {navItems.map((item) =>
+            'external' in item && item.external ? (
+              <a
+                key={item.href}
+                href={item.href}
+                className="nav-link"
+                target="_blank"
+                rel="noreferrer"
+                data-testid="link-nav-resume"
+              >
+                {item.text}
+              </a>
+            ) : (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`nav-link ${location === item.href || (item.href === '/projects' && location.startsWith('/projects/')) ? 'active' : ''}`}
+                data-testid={`link-nav-${item.href === '/' ? 'home' : item.href.slice(1)}`}
+              >
+                {item.text}
+              </Link>
+            ),
+          )}
         </nav>
         <div className="top-actions"><ThemeToggle /><Link href="/contact" className="nav-cta" data-testid="link-contact-header">Обсудить проект <ArrowUpRight size={15} /></Link><button className="menu-toggle" aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={menuOpen} data-testid="button-mobile-menu" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X size={19} /> : <Menu size={19} />}</button></div>
       </div>
@@ -63,7 +184,7 @@ function Footer() {
     <div className="footer-top">
       <div><Link href="/" className="brand" data-testid="link-footer-brand"><span className="brand-mark">l</span><span>loomixx</span></Link><p className="footer-blurb">Небольшая продуктовая студия. Превращаем хорошие идеи в понятные цифровые продукты.</p></div>
       <div className="footer-links">
-        <div className="footer-col"><strong>Навигация</strong><Link href="/services">Услуги</Link><Link href="/projects">Проекты</Link><Link href="/about">Студия</Link></div>
+        <div className="footer-col"><strong>Навигация</strong><Link href="/services">Услуги</Link><Link href="/projects">Проекты</Link><Link href="/about">Студия</Link><a href={RESUME_URL} target="_blank" rel="noreferrer">Резюме</a></div>
         <div className="footer-col"><strong>Начать</strong><Link href="/contact">Обсудить задачу</Link><Link href="/contact">Задать вопрос</Link></div>
       </div>
     </div>
@@ -84,16 +205,55 @@ function Shell({ children, home = false }: { children: ReactNode; home?: boolean
 
 function Eyebrow({ children }: { children: ReactNode }) { return <div className="eyebrow"><span className="status-dot" />{children}</div>; }
 
-function ProjectArtwork({ project, detail = false }: { project: typeof projects[number]; detail?: boolean }) {
-  return <div className={`project-cover ${detail ? 'detail-cover' : ''}`} style={{ '--project-bg': project.color } as React.CSSProperties} data-testid={`artwork-${project.slug}`}>
-    <div className="project-meta"><span>{project.type}</span><span>{project.year}</span></div><div className="cover-orbit" />
-    <div className="project-device device-wide"><div className="device-header" /><div className="device-hero">{project.headline}</div><div className="device-blocks"><i /><i /><i /></div></div>
-    <div className="project-device device-phone"><div className="device-header" /><div className="phone-lines"><i /><i /><i /></div></div>
-  </div>;
+function ProjectArtwork({ project, detail = false }: { project: Project; detail?: boolean }) {
+  if (!detail && project.coverImage) {
+    return (
+      <div
+        className="project-cover project-cover--photo"
+        style={{ '--project-bg': project.color } as CSSProperties}
+        data-testid={`artwork-${project.slug}`}
+      >
+        <img className="project-cover__photo" src={project.coverImage} alt="" loading="lazy" decoding="async" />
+        <div className="project-meta"><span>{project.type}</span><span>{project.year}</span></div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`project-cover ${detail ? 'detail-cover' : ''}`}
+      style={{ '--project-bg': project.color } as CSSProperties}
+      data-testid={`artwork-${project.slug}`}
+    >
+      <div className="project-meta"><span>{project.type}</span><span>{project.year}</span></div>
+      <div className="cover-orbit" />
+      <div className="project-device device-wide">
+        <div className="device-header" />
+        <div className="device-hero">{project.headline}</div>
+        <div className="device-blocks"><i /><i /><i /></div>
+      </div>
+      <div className="project-device device-phone">
+        <div className="device-header" />
+        <div className="phone-lines"><i /><i /><i /></div>
+      </div>
+    </div>
+  );
 }
 
-function ProjectCard({ project }: { project: typeof projects[number] }) {
-  return <Link href={`/projects/${project.slug}`} className="project-card" data-testid={`card-project-${project.slug}`}><ProjectArtwork project={project} /><div className="project-info"><div><h3>{project.title}</h3><p>{project.type}</p></div><span className="round-arrow"><ArrowUpRight size={17} /></span></div></Link>;
+function ProjectCard({ project }: { project: Project }) {
+  return (
+    <Link
+      href={`/projects/${project.slug}`}
+      className={`project-card${project.slug === 'tennis' ? ' project-card--tennis' : ''}`}
+      data-testid={`card-project-${project.slug}`}
+    >
+      <ProjectArtwork project={project} />
+      <div className="project-info">
+        <div><h3>{project.title}</h3><p>{project.type}</p></div>
+        <span className="round-arrow"><ArrowUpRight size={17} /></span>
+      </div>
+    </Link>
+  );
 }
 
 const serviceItems = [
@@ -137,7 +297,7 @@ function Projects() {
   const [filter, setFilter] = useState('Все');
   const categories = ['Все', 'Сайты', 'Веб-приложения', 'Приложения'];
   const shown = filter === 'Все' ? projects : projects.filter((project) => project.category === filter);
-  return <main className="container-wide"><section className="page-hero"><Eyebrow>Избранные работы</Eyebrow><h1>Идеи обретают<br /><em>форму.</em></h1><p className="page-lead">Здесь собраны продуктовые концепции и примеры направления. Не клиентские кейсы, а честные исследования того, каким может быть хороший цифровой опыт.</p></section>
+  return <main className="container-wide"><section className="page-hero"><Eyebrow>Избранные работы</Eyebrow><h1>Идеи обретают<br /><em>форму.</em></h1><p className="page-lead">Здесь — рабочие продукты и продуктовые концепции. Концепты не выдаём за чужие клиентские кейсы: это честные исследования того, каким может быть хороший цифровой опыт.</p></section>
     <div className="filters" aria-label="Фильтр проектов">{categories.map((category) => <button key={category} className={`filter-button ${filter === category ? 'active' : ''}`} aria-pressed={filter === category} data-testid={`filter-projects-${category.toLowerCase().replaceAll(' ', '-')}`} onClick={() => setFilter(category)}>{category}</button>)}</div>
     <div className="projects-layout" data-testid="project-grid">{shown.map((project) => <ProjectCard key={project.slug} project={project} />)}</div><CallToAction />
   </main>;
@@ -146,9 +306,37 @@ function Projects() {
 function ProjectDetail({ slug }: { slug?: string }) {
   const project = projects.find((item) => item.slug === slug);
   if (!project) return <NotFound />;
-  return <main className="container-wide"><section className="project-detail-hero"><Link href="/projects" className="back-link" data-testid="link-back-projects"><ArrowLeft size={15} />Все проекты</Link><div className="project-detail-title"><h1>{project.title}</h1><p>{project.desc}</p></div><ProjectArtwork project={project} detail /></section>
-    <section className="detail-grid"><aside className="detail-aside"><div><strong>Формат</strong><span>{project.type}</span></div><div><strong>Статус</strong><span>Самостоятельная концепция</span></div><div><strong>Фокус</strong><span>{project.category}</span></div></aside><div className="detail-copy"><h2>О замысле</h2><p>{project.desc}</p><p>В этом концепте мы исследуем, как ясная структура, выразительная визуальная система и внимание к повседневному сценарию могут сделать цифровой продукт живым и понятным.</p><h2 style={{ marginTop: 33 }}>Подход</h2><p>Сначала формулируем главное действие пользователя, затем выстраиваем вокруг него интерфейс. Всё остальное — типографика, детали, переходы — поддерживает этот сценарий, а не спорит с ним.</p></div></section><div style={{ padding: '48px 0 20px' }}><CallToAction /></div>
-  </main>;
+  const format = project.format ?? project.type;
+  const status = project.status ?? DEFAULT_PROJECT_STATUS;
+  const focus = project.focus ?? project.category;
+  const aboutParas = project.about ?? [project.desc, DEFAULT_PROJECT_ABOUT_MORE];
+  const approach = project.approach ?? DEFAULT_PROJECT_APPROACH;
+  return (
+    <main className="container-wide">
+      <section className="project-detail-hero">
+        <Link href="/projects" className="back-link" data-testid="link-back-projects"><ArrowLeft size={15} />Все проекты</Link>
+        <div className="project-detail-title"><h1>{project.title}</h1><p>{project.descContent ?? project.desc}</p></div>
+        {project.gallery?.length
+          ? <ProjectMediaGallery images={project.gallery} alt={project.title} />
+          : <ProjectArtwork project={project} detail />}
+      </section>
+      <section className="detail-grid">
+        <aside className="detail-aside">
+          <div><strong>Формат</strong><span>{format}</span></div>
+          <div><strong>Статус</strong><span>{status}</span></div>
+          <div><strong>Фокус</strong><span>{focus}</span></div>
+          {project.slug === 'tennis' ? <DemoWaveButton /> : null}
+        </aside>
+        <div className="detail-copy">
+          <h2>О замысле</h2>
+          {aboutParas.map((paragraph) => <p key={paragraph.slice(0, 48)}>{paragraph}</p>)}
+          <h2 style={{ marginTop: 33 }}>Подход</h2>
+          <p>{approach}</p>
+        </div>
+      </section>
+      <div style={{ padding: '48px 0 20px' }}><CallToAction /></div>
+    </main>
+  );
 }
 
 function About() {
