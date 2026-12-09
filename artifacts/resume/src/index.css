@@ -143,9 +143,8 @@ button {
     right: max(8px, env(safe-area-inset-right));
     top: 50%;
     transform: translate3d(0, -50%, 0);
-    z-index: 45;
+    z-index: 80;
     pointer-events: none;
-    /* не привязывать к overflow/clip предков — портал в body */
     margin: 0;
   }
 }
@@ -171,6 +170,7 @@ html.dark .bubble-nav {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: 28px;
 }
 
 .bubble-nav-pill {
@@ -185,18 +185,22 @@ html.dark .bubble-nav {
   cursor: pointer;
   appearance: none;
   pointer-events: auto;
+  touch-action: manipulation;
+  /* расширяем зону тапа без визуала */
+  box-shadow: 0 0 0 12px transparent;
   transition:
     height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
     background 0.22s ease,
-    opacity 0.22s ease,
-    box-shadow 0.22s ease;
+    opacity 0.22s ease;
 }
 
 .bubble-nav-pill.is-active {
   height: var(--bubble-active-h);
   background: var(--bubble-active);
   opacity: 1;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bubble-active) 16%, transparent);
+  box-shadow:
+    0 0 0 12px transparent,
+    0 0 0 3px color-mix(in srgb, var(--bubble-active) 16%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1130,32 +1134,40 @@ html.dark .project-thumb img {
     min-height: unset;
     flex-direction: column;
     overflow: visible;
-    /* mask/backdrop на всём sheet — белый экран при быстром скролле */
+    /* полный mask на длинном sheet = белый экран при скролле; вырез — локально */
     -webkit-mask-image: none;
     mask-image: none;
     backdrop-filter: none;
   }
 
-  .app-shell {
-    overflow-x: visible;
-  }
-
-  /* мягкий низ карточки → фон страницы */
-  .sheet-frame::after {
+  /* вырез под theme-fab без mask на всём sheet */
+  .sheet-frame::before {
     content: '';
     position: absolute;
-    left: 0;
+    top: 0;
     right: 0;
-    bottom: -1px;
-    height: 48px;
-    border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
+    width: 52px;
+    height: 52px;
+    background: var(--bg-page);
+    border-bottom-left-radius: 100%;
+    z-index: 35;
     pointer-events: none;
-    background: linear-gradient(
-      to bottom,
-      transparent 0%,
-      color-mix(in srgb, var(--bg-page) 75%, transparent) 100%
-    );
-    z-index: 5;
+  }
+
+  .app-shell {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  html,
+  body,
+  #root {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  body {
+    background: var(--bg-page);
   }
 
   /* Первый экран = сайдбар до полоски перед бейджем */
@@ -1217,12 +1229,8 @@ html.dark .project-thumb img {
     scroll-behavior: auto;
   }
 
-  .main-scroll .section-block {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 480px;
-  }
-
-  #about {
+  #about,
+  .section-block {
     scroll-margin-top: 12px;
   }
 

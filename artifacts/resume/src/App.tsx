@@ -151,8 +151,7 @@ export default function App() {
 
     // На мобиле скроллит документ, не .main-scroll
     if (isMobileLayout()) {
-      const top = el.getBoundingClientRect().top + window.scrollY - 12;
-      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 

@@ -41,11 +41,11 @@ export function BubbleNav({
   onActiveChange,
   onNavigate,
 }: BubbleNavProps) {
-  // Локальный active — без полного ререндера App на каждый кадр скролла
   const [visualActive, setVisualActive] = useState(activeId);
   const visualRef = useRef(activeId);
   const frame = useRef(0);
   const [mounted, setMounted] = useState(false);
+  const navigating = useRef(false);
 
   useEffect(() => {
     setMounted(true);
@@ -59,6 +59,7 @@ export function BubbleNav({
   useEffect(() => {
     const apply = (next: string) => {
       if (!next || next === visualRef.current) return;
+      if (navigating.current) return;
       visualRef.current = next;
       setVisualActive(next);
       startTransition(() => onActiveChange(next));
@@ -78,7 +79,6 @@ export function BubbleNav({
     const root = mainRef.current;
     root?.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('scroll', schedule, { passive: true });
-    // iOS: во время momentum иногда лучше ловить через touchmove тоже
     window.addEventListener('touchmove', schedule, { passive: true });
     window.addEventListener('resize', schedule, { passive: true });
 
@@ -90,6 +90,16 @@ export function BubbleNav({
       window.removeEventListener('resize', schedule);
     };
   }, [mainRef, items, onActiveChange]);
+
+  const go = (id: string) => {
+    navigating.current = true;
+    visualRef.current = id;
+    setVisualActive(id);
+    onNavigate(id);
+    window.setTimeout(() => {
+      navigating.current = false;
+    }, 900);
+  };
 
   if (!mounted) return null;
 
@@ -105,7 +115,11 @@ export function BubbleNav({
                 className={`bubble-nav-pill${isActive ? ' is-active' : ''}`}
                 aria-label={item.label}
                 aria-current={isActive ? 'true' : undefined}
-                onClick={() => onNavigate(item.id)}
+                onPointerUp={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  go(item.id);
+                }}
               />
             </li>
           );
