@@ -106,7 +106,8 @@ const INPUT_MIN_PX = 52;
 /** 3 видимые строки: padding 10+10 + 14px * 1.45 * 3 */
 const INPUT_MAX_PX = Math.round(20 + 14 * 1.45 * 3);
 const LOADING_ROTATE_MS = 2200;
-const AUTO_OPEN_MS = 3000;
+const HINT_DELAY_MS = 3000;
+const HINT_VISIBLE_MS = 5000;
 const NUDGE_EVERY_MS = 5000;
 const EASE = [0.22, 1, 0.36, 1] as const;
 /** История диалога до закрытия вкладки */
@@ -719,9 +720,29 @@ function AiPanel({ suggestions, path, autoFocus = false }: AiPanelProps) {
   );
 }
 
+/** «Облачко мыслей» над logo: два кружочка и бабл появляются по очереди. */
+function AiHint({ onOpen }: { onOpen: () => void }) {
+  const reduceMotion = useReducedMotion();
+  const step = reduceMotion ? 0 : 0.16;
+  const pop = (order: number) => ({
+    initial: reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.4, y: 6 },
+    animate: { opacity: 1, scale: 1, y: 0, transition: { duration: reduceMotion ? 0.15 : 0.38, ease: EASE, delay: order * step } },
+    exit: { opacity: 0, scale: reduceMotion ? 1 : 0.85, transition: { duration: 0.3, ease: EASE, delay: (2 - order) * (step / 2) } },
+  });
+  return (
+    <motion.div className="ai-hint" data-testid="ai-hint">
+      <motion.span className="ai-hint__dot ai-hint__dot--1" aria-hidden="true" {...pop(0)} />
+      <motion.span className="ai-hint__dot ai-hint__dot--2" aria-hidden="true" {...pop(1)} />
+      <motion.button type="button" className="ai-hint__bubble" onClick={onOpen} {...pop(2)}>
+        Могу помочь Вам!<br />Нажми на меня
+      </motion.button>
+    </motion.div>
+  );
+}
+
 /**
  * Logo снизу по центру на всех страницах.
- * Авто-раскрытие только на `/` (через 3с).
+ * На `/` через 3с после splash — облачко-подсказка (5с или до первого действия пользователя).
  * На остальных — каждые 5с «тык-тык» nudge, пока панель закрыта.
  * Клик вне блока — схлапывание в logo.
  */
@@ -729,6 +750,7 @@ export function AiDock() {
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
   const [nudge, setNudge] = useState(false);
+  const [hint, setHint] = useState(false);
   const reduceMotion = useReducedMotion();
   const dockRef = useRef<HTMLDivElement>(null);
   const suggestions = suggestionsForPath(location);
@@ -737,20 +759,21 @@ export function AiDock() {
   useEffect(() => {
     setOpen(false);
     setNudge(false);
+    setHint(false);
     if (!isHome) return;
 
     let cancelled = false;
     let timeoutId = 0;
 
-    const startAutoOpen = () => {
+    const startHint = () => {
       if (cancelled) return;
       timeoutId = window.setTimeout(() => {
-        if (!cancelled) setOpen(true);
-      }, AUTO_OPEN_MS);
+        if (!cancelled) setHint(true);
+      }, HINT_DELAY_MS);
     };
 
     if (document.documentElement.dataset.splash === 'pending') {
-      const onSplashDone = () => startAutoOpen();
+      const onSplashDone = () => startHint();
       window.addEventListener('loomixx:splash-done', onSplashDone);
       return () => {
         cancelled = true;
@@ -759,12 +782,24 @@ export function AiDock() {
       };
     }
 
-    startAutoOpen();
+    startHint();
     return () => {
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
   }, [location, isHome]);
+
+  useEffect(() => {
+    if (!hint) return;
+    const hide = () => setHint(false);
+    const timeoutId = window.setTimeout(hide, HINT_VISIBLE_MS);
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'scroll'] as const;
+    events.forEach((name) => window.addEventListener(name, hide, { capture: true, passive: true }));
+    return () => {
+      window.clearTimeout(timeoutId);
+      events.forEach((name) => window.removeEventListener(name, hide, { capture: true }));
+    };
+  }, [hint]);
 
   useEffect(() => {
     if (isHome || open || reduceMotion) return;
@@ -794,6 +829,17 @@ export function AiDock() {
       className={`ai-dock ai-dock--center${open ? ' is-open' : ''}${isHome ? ' ai-dock--home' : ''}`}
       data-testid="ai-dock"
     >
+      <AnimatePresence>
+        {hint && !open ? (
+          <AiHint
+            key="hint"
+            onOpen={() => {
+              setHint(false);
+              setOpen(true);
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
       <AnimatePresence mode="wait">
         {open ? (
           <motion.div

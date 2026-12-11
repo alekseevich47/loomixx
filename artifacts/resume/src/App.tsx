@@ -57,6 +57,33 @@ const NAV: { id: SectionId; label: string; Icon: LucideIcon }[] = [
 
 type ModalState = { title: string; body: ReactNode } | null;
 
+function StackBadges({ items }: { items: readonly { name: string; tip: string }[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const current = items.find((item) => item.name === open);
+
+  return (
+    <div className="stack-block">
+      <strong>Стек:</strong>
+      <div className="stack-badges">
+        {items.map((item) => (
+          <button
+            key={item.name}
+            type="button"
+            className={`stack-badge${open === item.name ? ' is-active' : ''}`}
+            aria-expanded={open === item.name}
+            onClick={() => setOpen((v) => (v === item.name ? null : item.name))}
+          >
+            {item.name}
+          </button>
+        ))}
+      </div>
+      <div className={`stack-tip${current ? ' is-open' : ''}`}>
+        <p>{current?.tip}</p>
+      </div>
+    </div>
+  );
+}
+
 function HeroTypewriter() {
   const [index, setIndex] = useState(0);
   const [text, setText] = useState('');
@@ -258,6 +285,7 @@ export default function App() {
       body: (
         <>
           <p>{p.body}</p>
+          {'stack' in p ? <StackBadges items={p.stack} /> : null}
           <p>
             <strong>Статус:</strong> {p.status}
           </p>
@@ -490,7 +518,7 @@ export default function App() {
                   className="project-card"
                   onClick={() => openProject(project.id)}
                 >
-                  <div className="project-thumb">
+                  <div className="project-thumb" data-project={project.id}>
                     <img src={project.image} alt="" loading="lazy" decoding="async" />
                   </div>
                   <div className="project-body">

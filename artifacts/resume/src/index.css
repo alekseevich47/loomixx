@@ -943,6 +943,26 @@ html:not(.dark) .hero-typewriter {
   display: block;
 }
 
+.project-thumb[data-project='notes'] img {
+  object-position: center top;
+}
+
+.project-thumb[data-project='estetic-smile']::before {
+  content: '';
+  position: absolute;
+  inset: -20px;
+  z-index: -1;
+  background: url('/assets/project-estetic-smile.jpg') center / cover;
+  filter: blur(14px);
+}
+
+.project-thumb[data-project='estetic-smile'] img {
+  object-fit: contain;
+  object-position: center top;
+  transform: scale(1.2);
+  transform-origin: center top;
+}
+
 html.dark .project-thumb img {
   /* чуть приглушаем «белые» превью на тёмной теме */
   filter: brightness(0.94) contrast(0.97);
@@ -1080,6 +1100,9 @@ html.dark .project-thumb img {
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-sheet);
   padding: 22px;
+  max-height: calc(100dvh - 40px);
+  display: flex;
+  flex-direction: column;
 }
 
 .modal-header {
@@ -1108,9 +1131,26 @@ html.dark .project-thumb img {
 }
 
 .modal-body {
+  --scroll-fade: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -12px -16px 0;
+  padding: 0 12px 16px 0;
   color: var(--ink-secondary);
   font-size: 0.92rem;
   line-height: 1.55;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink-muted) 50%, transparent) transparent;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--scroll-fade)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--scroll-fade)),
+    transparent 100%
+  );
 }
 
 .modal-body p + p {
@@ -1119,6 +1159,66 @@ html.dark .project-thumb img {
 
 .modal-body strong {
   color: var(--ink-primary);
+}
+
+.stack-block {
+  margin-top: 12px;
+}
+
+.stack-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.stack-badge {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-chip);
+  color: var(--ink-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 200ms ease, border-color 200ms ease;
+}
+
+.stack-badge.is-active {
+  background: var(--bg-active);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stack-badge:hover {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  }
+}
+
+.stack-tip {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 260ms ease, opacity 200ms ease, margin-top 260ms ease;
+}
+
+.stack-tip.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 10px;
+}
+
+.stack-tip > p {
+  overflow: hidden;
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.modal-body .stack-tip.is-open > p {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-chip);
 }
 
 .toast {

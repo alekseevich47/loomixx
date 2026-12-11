@@ -7,14 +7,20 @@ import { HeroRotatingPhrase } from '@/components/hero-rotating-phrase';
 import { DemoWaveButton } from '@/components/demo-wave-button';
 import { ProjectMediaGallery } from '@/components/project-media-gallery';
 import { SplashScreen } from '@/components/splash-screen';
+import { HomePager } from '@/components/home-pager';
+import { FaqList, HomeFaq } from '@/components/home-faq';
+import { TBankOffers, TBankPaymentBlock } from '@/components/tbank-offers';
+import { LANDINGS, findLanding, type Landing } from '@/landings';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, Blocks, Menu, Moon, Palette,
-  Smartphone, Sun, X,
+  ArrowLeft, ArrowRight, ArrowUpRight, Blocks, Menu, MessagesSquare, Moon, Palette,
+  Smartphone, Sparkles, Sun, X,
 } from 'lucide-react';
 import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import { useViewTransitionLocation } from '@/hooks/use-view-transition-location';
+import { applyRouteMeta, getRouteMeta } from '@/seo';
+import { trackPageView } from '@/lib/metrika';
 
 const queryClient = new QueryClient();
 
@@ -41,6 +47,10 @@ type Project = {
   focus?: string;
   about?: string[];
   approach?: string;
+  /** Внешняя ссылка на живой продукт */
+  link?: { href: string; label: string };
+  /** Посадочная услуги «хочу так же» */
+  servicePath?: string;
 };
 
 const ASSET_BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
@@ -87,7 +97,7 @@ const DEFAULT_PROJECT_ABOUT_MORE =
 const DEFAULT_PROJECT_APPROACH =
   'Сначала формулируем главное действие пользователя, затем выстраиваем вокруг него интерфейс. Всё остальное — типографика, детали, переходы — поддерживает этот сценарий, а не спорит с ним.';
 
-const projects: Project[] = [
+export const projects: Project[] = [
   {
     slug: 'tennis',
     title: 'Теннисная секция — ритм школы',
@@ -113,6 +123,75 @@ const projects: Project[] = [
       `${ASSET_BASE}assets/projects/tennis/modal_2.webp`,
       `${ASSET_BASE}assets/projects/tennis/modal_3.webp`,
     ],
+    servicePath: '/services/mini-app',
+  },
+  {
+    slug: 'estetic-smile',
+    title: 'Estetic Smile — сайт стоматологии',
+    type: 'Сайт',
+    year: 'Клиент',
+    color: '#d9e4ec',
+    category: 'Сайты',
+    headline: 'Услуги, врачи и прайс — понятно с первого экрана',
+    desc: 'Многостраничный сайт стоматологической клиники: услуги, врачи, прайс с поиском, отзывы и запись на приём. Быстро работает на любом устройстве.',
+    format: 'Многостраничный сайт',
+    status: 'Работает',
+    focus: 'Сайты',
+    about: [
+      'Сайт клиники из 20+ страниц: услуги и цены, специалисты, отзывы, юридическая информация и контакты с маршрутом в Яндекс Картах и 2ГИС.',
+      'Прайс собирается автоматически из Excel и доступен с поиском и фильтром, а формы записи с маской телефона и проверкой данных помогают пациенту записаться за минуту.',
+    ],
+    approach:
+      'Сделали упор на скорость и доверие: лёгкая вёрстка без фреймворков, адаптив под пять размеров экранов, микроразметка Schema.org для поисковиков и спокойная визуальная система, в которой легко найти нужную услугу и врача.',
+    coverImage: `${ASSET_BASE}assets/projects/estetic-smile/preview.webp`,
+    gallery: [`${ASSET_BASE}assets/projects/estetic-smile/preview.webp`],
+    link: { href: 'https://эстетиксмайл.рф', label: 'Открыть сайт клиники' },
+    servicePath: '/services/sajt',
+  },
+  {
+    slug: 'notes',
+    title: 'Заметки — нужное рядом',
+    type: 'Приложение для Android',
+    year: 'RuStore',
+    color: '#ecdcc8',
+    category: 'Приложения',
+    headline: 'Голосовые заметки с распознаванием речи',
+    desc: 'Нативное Android-приложение для заметок: запись голоса, распознавание речи прямо на телефоне без интернета и редактор текста с форматированием и таблицами.',
+    format: 'Android-приложение · RuStore',
+    status: 'Опубликовано, поддержка',
+    focus: 'Мобильные приложения',
+    about: [
+      'Голосовые заметки превращаются в текст прямо на устройстве: распознавание русской речи работает офлайн и уточняет текст после остановки записи.',
+      'Собственный редактор с форматированием, списками и таблицами, фоновое воспроизведение записей, скрытый текст под PIN-кодом, светлая и тёмная темы.',
+    ],
+    approach:
+      'Нативная разработка на Kotlin и Jetpack Compose: приложение работает быстро, бережно расходует батарею и сохраняет данные локально. Логика покрыта сотнями юнит-тестов, а сборка оптимизирована для публикации в RuStore.',
+    coverImage: `${ASSET_BASE}assets/projects/notes/preview.webp`,
+    gallery: [`${ASSET_BASE}assets/projects/notes/preview.webp`],
+    link: { href: 'https://www.rustore.ru/catalog/app/com.alekseevich47.notes', label: 'Открыть в RuStore' },
+    servicePath: '/services/android',
+  },
+  {
+    slug: 'loomixx',
+    title: 'Loomixx — сайт студии',
+    type: 'Сайт',
+    year: 'Студия',
+    color: '#e4e9cf',
+    category: 'Сайты',
+    headline: 'Сайт студии с AI-ассистентом',
+    desc: 'Сайт продуктовой студии: портфолио, услуги, тёмная и светлая тема, анимации и встроенный AI-ассистент Люмик, который отвечает посетителям 24/7.',
+    format: 'Сайт + AI-ассистент',
+    status: 'Работает, развивается',
+    focus: 'Сайты и AI',
+    about: [
+      'Сайт, на котором вы сейчас находитесь: React 19 и TypeScript, плавные переходы между страницами, собственные анимации и пререндер страниц для поисковых систем.',
+      'Встроенный AI-ассистент Люмик отвечает на вопросы об услугах, сроках и проектах по базе знаний студии, а API защищён ограничением частоты запросов.',
+    ],
+    approach:
+      'Хотели, чтобы сайт студии сам был кейсом: быстрым, аккуратным в деталях и полезным. Поэтому здесь есть всё, что мы делаем для клиентов, — от дизайна и анимаций до SEO-основы и AI-ассистента.',
+    coverImage: `${ASSET_BASE}assets/projects/loomixx/preview.webp`,
+    gallery: [`${ASSET_BASE}assets/projects/loomixx/preview.webp`],
+    servicePath: '/services/ai-assistant',
   },
   { slug: 'northline', title: 'Northline — новые маршруты', type: 'Веб-приложение', year: 'Концепт', color: '#c4d8d2', category: 'Веб-приложения', headline: 'Планируйте путь, а не вкладки', desc: 'Прототип сервиса для планирования небольших путешествий — от первого сохранённого места до собранного маршрута.' },
   { slug: 'morrow', title: 'Morrow — забота каждый день', type: 'Мобильное приложение', year: 'Концепт', color: '#d3c9eb', category: 'Приложения', headline: 'Небольшие привычки. Большая опора.', desc: 'Мобильный продукт о бережной заботе о себе: дневной ритм, короткие практики и интерфейс без давления.' },
@@ -165,7 +244,7 @@ function Header() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`nav-link ${location === item.href || (item.href === '/projects' && location.startsWith('/projects/')) ? 'active' : ''}`}
+                className={`nav-link ${location === item.href || (item.href !== '/' && location.startsWith(`${item.href}/`)) ? 'active' : ''}`}
                 data-testid={`link-nav-${item.href === '/' ? 'home' : item.href.slice(1)}`}
               >
                 {item.text}
@@ -184,6 +263,7 @@ function Footer() {
     <div className="footer-top">
       <div><Link href="/" className="brand" data-testid="link-footer-brand"><span className="brand-mark">l</span><span>loomixx</span></Link><p className="footer-blurb">Небольшая продуктовая студия. Превращаем хорошие идеи в понятные цифровые продукты.</p></div>
       <div className="footer-links">
+        <div className="footer-col"><strong>Услуги</strong>{LANDINGS.map((landing) => <Link key={landing.path} href={landing.path}>{landing.name}</Link>)}</div>
         <div className="footer-col"><strong>Навигация</strong><Link href="/services">Услуги</Link><Link href="/projects">Проекты</Link><Link href="/about">Студия</Link><a href={RESUME_URL} target="_blank" rel="noreferrer">Резюме</a></div>
         <div className="footer-col"><strong>Начать</strong><Link href="/contact">Обсудить задачу</Link><Link href="/contact">Задать вопрос</Link></div>
       </div>
@@ -257,26 +337,35 @@ function ProjectCard({ project }: { project: Project }) {
 }
 
 const serviceItems = [
-  { icon: <Palette size={20} />, title: 'Дизайн и сайты', text: 'Продуманный образ и быстрый сайт, который помогает рассказать о продукте и принять решение.', number: '01', details: ['Исследование и структура', 'Визуальная система', 'Дизайн и разработка'] },
-  { icon: <Blocks size={20} />, title: 'Веб-приложения', text: 'Инструменты и сервисы, которые убирают лишнее и превращают сложный сценарий в простой.', number: '02', details: ['Прототипирование', 'Интерфейсы и состояния', 'Разработка продукта'] },
-  { icon: <Smartphone size={20} />, title: 'Мини-приложения', text: 'Мини-приложения для бизнеса — заказы, записи, каталоги, личные кабинеты и сервисы прямо в мессенджере.', number: '03', details: ['Сценарии взаимодействия', 'Дизайн мини-приложения', 'Интеграции с CRM и сервисами'] },
-];
-
-function ServiceCards() {
-  return <div className="service-grid">{serviceItems.map((service) => <article className="service-card" key={service.number} data-testid={`card-service-${service.number}`}><span className="service-number">{service.number} / 03</span><span className="service-arrow"><ArrowUpRight size={17} /></span><div className="service-icon">{service.icon}</div><h3>{service.title}</h3><p>{service.text}</p></article>)}</div>;
-}
+  { icon: <Palette size={20} />, title: 'Сайты и лендинги', href: '/services/sajt', text: 'Продуманный образ и быстрый сайт, который помогает рассказать о продукте и принять решение. Простой лендинг — 1–2 недели.', details: ['Исследование и структура', 'Уникальный дизайн', 'Адаптив и SEO-основа'] },
+  { icon: <MessagesSquare size={20} />, title: 'Мини-приложения для Telegram и MAX', href: '/services/mini-app', text: 'Заказы, записи, каталоги, абонементы и личные кабинеты прямо в мессенджере. Срок — 2–4 недели.', details: ['Сценарии взаимодействия', 'Дизайн мини-приложения', 'Интеграции с CRM и оплатой'] },
+  { icon: <Smartphone size={20} />, title: 'Приложения для Android', href: '/services/android', text: 'Нативные приложения на Kotlin с публикацией в RuStore и Google Play. Срок — 2–4 недели.', details: ['Сценарии и дизайн', 'Офлайн-режим и уведомления', 'Публикация в магазинах'] },
+  { icon: <Blocks size={20} />, title: 'Веб-приложения и CRM', href: '/services/veb-prilozheniya', text: 'CRM, личные кабинеты, онлайн-запись и внутренние сервисы под ваши процессы. Сроки — по потребностям.', details: ['Прототипирование', 'Интерфейсы и роли', 'Интеграции и внедрение'] },
+  { icon: <Sparkles size={20} />, title: 'AI-ассистенты и чат-боты', href: '/services/ai-assistant', text: 'Ассистент на нейросети отвечает клиентам 24/7 по вашей базе знаний — на сайте, в Telegram и MAX.', details: ['База знаний', 'Настройка ответов', 'Интеграция с сайтом и CRM'] },
+].map((item, index, list) => ({ ...item, number: String(index + 1).padStart(2, '0'), total: String(list.length).padStart(2, '0') }));
 
 function Home() {
   return (
     <main className="home-main">
-      <section className="container-wide hero hero-screen">
-        {/* Слот бывшего eyebrow — сохраняет отступ до «Цифровые вещи» */}
-        <div className="hero-eyebrow-slot" aria-hidden="true" />
-        <div className="hero-grid">
-          <div className="hero-lead reveal"><h1>Цифровые<br />вещи <HeroRotatingPhrase /></h1><p className="hero-copy">От идеи до готового продукта<br />— проектируем и создаём цифровые продукты, которыми действительно удобно пользоваться.</p><Link href="/contact" className="hero-cta" data-testid="link-hero-contact">Расскажите о задаче <ArrowUpRight size={17} /></Link><div className="hero-note">ПОД ВАШУ ЗАДАЧУ · ВНИМАНИЕ К КАЖДОМУ ШАГУ</div></div>
-          <div className="hero-art"><HeroOrbitScene /></div>
-        </div>
-      </section>
+      <HomePager
+        hero={
+          <section className="container-wide hero hero-screen">
+            {/* Слот бывшего eyebrow — сохраняет отступ до «Цифровые вещи» */}
+            <div className="hero-eyebrow-slot" aria-hidden="true" />
+            <div className="hero-grid">
+              <div className="hero-lead reveal"><h1>Цифровые<br />вещи <HeroRotatingPhrase /></h1><p className="hero-copy">От идеи до готового продукта<br />— проектируем и создаём цифровые продукты, которыми действительно удобно пользоваться.</p><Link href="/contact" className="hero-cta" data-testid="link-hero-contact">Расскажите о задаче <ArrowUpRight size={17} /></Link><div className="hero-note">ПОД ВАШУ ЗАДАЧУ · ВНИМАНИЕ К КАЖДОМУ ШАГУ</div></div>
+              <div className="hero-art"><HeroOrbitScene /></div>
+            </div>
+          </section>
+        }
+        more={
+          <>
+            <HomeFaq />
+            <div className="container-wide home-faq__cta"><CallToAction /></div>
+            <Footer />
+          </>
+        }
+      />
     </main>
   );
 }
@@ -288,7 +377,8 @@ function CallToAction() {
 function Services() {
   return <main className="container-wide">
     <section className="page-hero"><Eyebrow>Наши услуги</Eyebrow><h1>Хорошая идея.<br /><em>Цельный продукт.</em></h1><p className="page-lead">Помогаем пройти путь от неясного «а что если?» до работающего цифрового продукта. Выбираем нужный объём, а не продаём лишнее.</p></section>
-    <div className="service-detail-list">{serviceItems.map((service) => <article className="service-detail" key={service.number} data-testid={`service-detail-${service.number}`}><div className="service-icon">{service.icon}</div><div><span className="service-number">{service.number} / 03</span><h2>{service.title}</h2><p>{service.text}</p></div><ul className="detail-list">{service.details.map((detail) => <li key={detail}>{detail}</li>)}</ul><ArrowUpRight size={18} /></article>)}</div>
+    <div className="service-detail-list">{serviceItems.map((service) => <Link href={service.href} className="service-detail service-detail--link" key={service.number} data-testid={`service-detail-${service.number}`}><div className="service-icon">{service.icon}</div><div><span className="service-number">{service.number} / {service.total}</span><h2>{service.title}</h2><p>{service.text}</p></div><ul className="detail-list">{service.details.map((detail) => <li key={detail}>{detail}</li>)}</ul><ArrowUpRight size={18} /></Link>)}</div>
+    <TBankPaymentBlock />
     <div className="value-strip"><div><strong>Начинаем с контекста</strong><span>Не предлагаем готовый шаблон до того, как поняли, для кого и зачем продукт.</span></div><div><strong>Один диалог — вся команда</strong><span>Дизайн и разработка рядом с вами на протяжении всей работы.</span></div><div><strong>Только нужный объём</strong><span>Собираем решение под реальную задачу, а не под красивую смету.</span></div></div><CallToAction />
   </main>;
 }
@@ -326,6 +416,12 @@ function ProjectDetail({ slug }: { slug?: string }) {
           <div><strong>Статус</strong><span>{status}</span></div>
           <div><strong>Фокус</strong><span>{focus}</span></div>
           {project.slug === 'tennis' ? <DemoWaveButton /> : null}
+          {project.link ? (
+            <a className="detail-link" href={project.link.href} target="_blank" rel="noreferrer">{project.link.label} <ArrowUpRight size={15} /></a>
+          ) : null}
+          {project.servicePath ? (
+            <Link className="detail-link detail-link--service" href={project.servicePath}>Хочу похожий проект <ArrowRight size={15} /></Link>
+          ) : null}
         </aside>
         <div className="detail-copy">
           <h2>О замысле</h2>
@@ -353,7 +449,7 @@ function Contact() {
     setSubmitted(true);
   }
   return <main className="container-wide"><section className="page-hero"><Eyebrow>Обсудим вашу задачу</Eyebrow><h1>С чего начнём<br /><em>вместе?</em></h1><p className="page-lead">Пара строк о вашей идее — и мы поймём, чем можем помочь. Никаких обязательств, только предметный разговор.</p></section>
-    <section className="contact-layout"><div className="contact-info"><h2>Можно начать просто.</h2><p>Не обязательно приходить с готовым техническим заданием. Достаточно рассказать, что хочется изменить или создать.</p><div className="contact-meta"><span>Что происходит дальше</span><strong>Форма сохранит ваш черновик только в этой вкладке.</strong></div><div className="contact-meta"><span>Честно о форме</span><p>Сайт пока не отправляет сообщения. После отправки появится локальное подтверждение — мы не получим ваши данные.</p></div></div>
+    <section className="contact-layout"><div className="contact-info"><h2>Можно начать просто.</h2><p>Не обязательно приходить с готовым техническим заданием. Достаточно рассказать, что хочется изменить или создать.</p><div className="contact-meta"><span>Что происходит дальше</span><strong>Форма сохранит ваш черновик только в этой вкладке.</strong></div><div className="contact-meta"><span>Честно о форме</span><p>Сайт пока не отправляет сообщения. После отправки появится локальное подтверждение — мы не получим ваши данные.</p></div><div className="contact-meta"><span>Оплата для клиентов Т-Банка</span><p>Рассрочка до 12 месяцев и кэшбэк 20% — нажмите на стикер, чтобы узнать условия.</p><TBankOffers /></div></div>
       <form className="contact-form" onSubmit={handleSubmit} data-testid="form-contact"><div className="form-row"><div className="field"><label htmlFor="name">Как к вам обращаться</label><input id="name" name="name" required placeholder="Ваше имя" data-testid="input-contact-name" /></div><div className="field"><label htmlFor="email">Электронная почта</label><input id="email" name="email" type="email" required placeholder="name@example.com" data-testid="input-contact-email" /></div></div>
         <div className="field"><label htmlFor="kind">Что хотите создать</label><select id="kind" name="kind" defaultValue="" required data-testid="select-contact-project"><option value="" disabled>Выберите направление</option><option>Сайт</option><option>Веб-приложение</option><option>Мобильное приложение</option><option>Пока не уверен(а)</option></select></div>
         <div className="field"><label htmlFor="message">Коротко о задаче</label><textarea id="message" name="message" required placeholder="Идея, контекст или вопрос — как удобно." data-testid="input-contact-message" /></div>
@@ -362,6 +458,76 @@ function Contact() {
         {submitted && <div role="status" className="form-success" data-testid="status-contact-success"><strong>Черновик готов.</strong><br />Спасибо за интерес к Loomixx. Сейчас форма не отправляет сообщения и введённые данные не покинули ваш браузер.</div>}
       </form></section>
   </main>;
+}
+
+function LandingPage({ landing }: { landing: Landing }) {
+  const cases = landing.caseSlugs
+    .map((slug) => projects.find((project) => project.slug === slug))
+    .filter((project): project is Project => Boolean(project));
+  const related = landing.related
+    .map((path) => findLanding(path))
+    .filter((item): item is Landing => Boolean(item));
+  return (
+    <main className="container-wide landing">
+      <section className="page-hero">
+        <Link href="/services" className="back-link"><ArrowLeft size={15} />Все услуги</Link>
+        <Eyebrow>{landing.eyebrow}</Eyebrow>
+        <h1>{landing.title}<br /><em>{landing.titleAccent}</em></h1>
+        <p className="page-lead">{landing.lead}</p>
+        <Link href="/contact" className="hero-cta landing__cta">Обсудить проект <ArrowUpRight size={16} /></Link>
+      </section>
+
+      <dl className="landing-facts">
+        {landing.facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
+      </dl>
+
+      <section className="landing-section">
+        <h2 className="section-title">{landing.offerTitle}</h2>
+        <div className="landing-cards">
+          {landing.offers.map((offer) => <article className="landing-card" key={offer.title}><h3>{offer.title}</h3><p>{offer.text}</p></article>)}
+        </div>
+      </section>
+
+      <section className="landing-section">
+        <h2 className="section-title">{landing.whyTitle}</h2>
+        <div className="value-strip landing-why">
+          {landing.why.map((item) => <div key={item.title}><strong>{item.title}</strong><span>{item.text}</span></div>)}
+        </div>
+      </section>
+
+      {cases.length ? (
+        <section className="landing-section">
+          <h2 className="section-title">{cases.length > 1 ? 'Примеры работ' : 'Пример работы'}</h2>
+          <div className="projects-layout landing-cases">{cases.map((project) => <ProjectCard key={project.slug} project={project} />)}</div>
+        </section>
+      ) : null}
+
+      <section className="landing-section">
+        <h2 className="section-title">Как проходит работа</h2>
+        <ol className="landing-steps">
+          {landing.steps.map((step, index) => <li key={step.title}><span className="service-number">{String(index + 1).padStart(2, '0')}</span><h3>{step.title}</h3><p>{step.text}</p></li>)}
+        </ol>
+      </section>
+
+      <TBankPaymentBlock title="Стоимость и оплата" />
+
+      <section className="landing-section">
+        <h2 className="section-title">Частые вопросы</h2>
+        <FaqList items={landing.faq} heading="h3" />
+      </section>
+
+      {related.length ? (
+        <section className="landing-section">
+          <h2 className="section-title">Другие услуги</h2>
+          <div className="landing-related">
+            {related.map((item) => <Link key={item.path} href={item.path} className="landing-related__link">{item.name} <ArrowUpRight size={15} /></Link>)}
+          </div>
+        </section>
+      ) : null}
+
+      <div className="landing-section"><CallToAction /></div>
+    </main>
+  );
 }
 
 function NotFound() {
@@ -645,6 +811,8 @@ function Router() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    applyRouteMeta(getRouteMeta(location, projects));
+    trackPageView();
   }, [location]);
 
   return (
@@ -657,6 +825,9 @@ function Router() {
           <Route path="/projects/:slug">{(params) => <ProjectDetail slug={params.slug} />}</Route>
           <Route path="/about" component={About} />
           <Route path="/contact" component={Contact} />
+          {LANDINGS.map((landing) => (
+            <Route key={landing.path} path={landing.path}>{() => <LandingPage landing={landing} />}</Route>
+          ))}
           <Route component={NotFound} />
         </Switch>
       </Shell>
@@ -664,18 +835,19 @@ function Router() {
   );
 }
 
-function App() {
+function App({ ssrPath }: { ssrPath?: string }) {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <SplashScreen />
+        {ssrPath ? null : <SplashScreen />}
         <WouterRouter
           hook={useViewTransitionLocation}
           base={import.meta.env.BASE_URL.replace(/\/$/, '')}
+          ssrPath={ssrPath}
         >
           <Router />
         </WouterRouter>
-        <SelectionBrush />
+        {ssrPath ? null : <SelectionBrush />}
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
