@@ -58,7 +58,7 @@ Loomixx — небольшая независимая продуктовая с�
 ## Контакты
 - Telegram: @alekseevich47 (https://t.me/alekseevich47)
 - Email: loomixx.dev@yandex.ru
-- На сайте есть страница /contact (демо-форма) и разделы /services, /projects, /about.
+- На сайте есть страница /contact (форма заявки: приходит на почту студии, ответ в течение рабочего дня) и разделы /services, /projects, /about.
 - Интерактивное резюме Николая: https://resume.loomixx.ru (в меню сайта — «Резюме»).
 
 ## Правила ответа по контактам

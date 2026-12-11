@@ -55,6 +55,9 @@ if ! sudo test -f "$API_ENV"; then
 elif ! sudo grep -qE '^DEEPSEEK_API_KEY=.+' "$API_ENV"; then
   echo "WARN: в $API_ENV пустой/нет DEEPSEEK_API_KEY — soft fallback" >&2
 fi
+if sudo test -f "$API_ENV" && ! sudo grep -qE '^SMTP_PASS=.+' "$API_ENV"; then
+  echo "WARN: в $API_ENV нет SMTP_USER/SMTP_PASS — заявки с формы не будут уходить на почту" >&2
+fi
 
 if systemctl list-unit-files "${API_SERVICE}.service" >/dev/null 2>&1 \
   || systemctl cat "${API_SERVICE}.service" >/dev/null 2>&1; then

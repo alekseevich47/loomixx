@@ -20,7 +20,7 @@ import {
 import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import { useViewTransitionLocation } from '@/hooks/use-view-transition-location';
 import { applyRouteMeta, getRouteMeta } from '@/seo';
-import { trackPageView } from '@/lib/metrika';
+import { reachGoal, trackPageView } from '@/lib/metrika';
 
 const queryClient = new QueryClient();
 
@@ -442,20 +442,47 @@ function About() {
     <div className="container-wide"><div className="section-head"><div><Eyebrow>Наши принципы</Eyebrow><h2 className="section-title">Меньше шума.<br />Больше сути.</h2></div><p className="section-intro">Это не обещание идеального процесса. Это ориентиры, к которым мы возвращаемся в каждом проекте.</p></div><div className="value-strip" style={{ marginTop: 0 }}><div><strong>Ясность — это забота</strong><span>Сложное объясняем простым языком. Показываем промежуточный результат и обозначаем следующий шаг.</span></div><div><strong>Качество в деталях</strong><span>Продумываем состояния, тексты и маленькие переходы — потому что именно из них складывается опыт.</span></div><div><strong>Работаем вместе</strong><span>Вы знаете контекст лучше нас. Мы приносим опыт и задаём вопросы, а не прячемся за процессом.</span></div></div><CallToAction /></div></main>;
 }
 
+const LEAD_EMAIL = 'loomixx.dev@yandex.ru';
+
+type LeadStatus = { state: 'idle' | 'sending' | 'sent' } | { state: 'error'; message: string };
+
 function Contact() {
-  const [submitted, setSubmitted] = useState(false);
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const [status, setStatus] = useState<LeadStatus>({ state: 'idle' });
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitted(true);
+    const form = event.currentTarget;
+    const payload = { ...Object.fromEntries(new FormData(form)), page: window.location.pathname };
+    setStatus({ state: 'sending' });
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/api/lead`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null) as { message?: string } | null;
+        throw new Error(data?.message || `Не удалось отправить заявку. Напишите на ${LEAD_EMAIL}.`);
+      }
+      form.reset();
+      setStatus({ state: 'sent' });
+      reachGoal('lead');
+    } catch (error) {
+      const message = error instanceof Error && error.message !== 'Failed to fetch'
+        ? error.message
+        : `Нет связи с сервером. Напишите на ${LEAD_EMAIL}.`;
+      setStatus({ state: 'error', message });
+    }
   }
   return <main className="container-wide"><section className="page-hero"><Eyebrow>Обсудим вашу задачу</Eyebrow><h1>С чего начнём<br /><em>вместе?</em></h1><p className="page-lead">Пара строк о вашей идее — и мы поймём, чем можем помочь. Никаких обязательств, только предметный разговор.</p></section>
-    <section className="contact-layout"><div className="contact-info"><h2>Можно начать просто.</h2><p>Не обязательно приходить с готовым техническим заданием. Достаточно рассказать, что хочется изменить или создать.</p><div className="contact-meta"><span>Что происходит дальше</span><strong>Форма сохранит ваш черновик только в этой вкладке.</strong></div><div className="contact-meta"><span>Честно о форме</span><p>Сайт пока не отправляет сообщения. После отправки появится локальное подтверждение — мы не получим ваши данные.</p></div><div className="contact-meta"><span>Оплата для клиентов Т-Банка</span><p>Рассрочка до 12 месяцев и кэшбэк 20% — нажмите на стикер, чтобы узнать условия.</p><TBankOffers /></div></div>
-      <form className="contact-form" onSubmit={handleSubmit} data-testid="form-contact"><div className="form-row"><div className="field"><label htmlFor="name">Как к вам обращаться</label><input id="name" name="name" required placeholder="Ваше имя" data-testid="input-contact-name" /></div><div className="field"><label htmlFor="email">Электронная почта</label><input id="email" name="email" type="email" required placeholder="name@example.com" data-testid="input-contact-email" /></div></div>
-        <div className="field"><label htmlFor="kind">Что хотите создать</label><select id="kind" name="kind" defaultValue="" required data-testid="select-contact-project"><option value="" disabled>Выберите направление</option><option>Сайт</option><option>Веб-приложение</option><option>Мобильное приложение</option><option>Пока не уверен(а)</option></select></div>
-        <div className="field"><label htmlFor="message">Коротко о задаче</label><textarea id="message" name="message" required placeholder="Идея, контекст или вопрос — как удобно." data-testid="input-contact-message" /></div>
-        <button className="hero-cta" type="submit" data-testid="button-contact-submit">Подготовить сообщение <ArrowUpRight size={16} /></button>
-        <p className="form-disclaimer">Нажатие не отправит данные на сервер. Эта форма демонстрационная и работает только на этой странице.</p>
-        {submitted && <div role="status" className="form-success" data-testid="status-contact-success"><strong>Черновик готов.</strong><br />Спасибо за интерес к Loomixx. Сейчас форма не отправляет сообщения и введённые данные не покинули ваш браузер.</div>}
+    <section className="contact-layout"><div className="contact-info"><h2>Можно начать просто.</h2><p>Не обязательно приходить с готовым техническим заданием. Достаточно рассказать, что хочется изменить или создать.</p><div className="contact-meta"><span>Что происходит дальше</span><strong>Ответим в течение рабочего дня и предложим короткий созвон.</strong></div><div className="contact-meta"><span>Можно написать напрямую</span><p><a href={`mailto:${LEAD_EMAIL}`}>{LEAD_EMAIL}</a></p></div><div className="contact-meta"><span>Оплата для клиентов Т-Банка</span><p>Рассрочка до 12 месяцев и кэшбэк 20% — нажмите на стикер, чтобы узнать условия.</p><TBankOffers /></div></div>
+      <form className="contact-form" onSubmit={handleSubmit} data-testid="form-contact"><div className="form-row"><div className="field"><label htmlFor="name">Как к вам обращаться</label><input id="name" name="name" required placeholder="Ваше имя" data-testid="input-contact-name" /></div><div className="field"><label htmlFor="contact">Почта, телефон или Telegram</label><input id="contact" name="contact" required maxLength={200} placeholder="name@example.com или @username" data-testid="input-contact-email" /></div></div>
+        <div className="field"><label htmlFor="kind">Что хотите создать</label><select id="kind" name="kind" defaultValue="" required data-testid="select-contact-project"><option value="" disabled>Выберите направление</option><option>Сайт или лендинг</option><option>Мини-приложение (Telegram / MAX)</option><option>Приложение для Android</option><option>Веб-приложение или CRM</option><option>AI-ассистент или чат-бот</option><option>Пока не уверен(а)</option></select></div>
+        <div className="field"><label htmlFor="message">Коротко о задаче</label><textarea id="message" name="message" required maxLength={4000} placeholder="Идея, контекст или вопрос — как удобно." data-testid="input-contact-message" /></div>
+        <input className="form-trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+        <button className="hero-cta" type="submit" disabled={status.state === 'sending'} data-testid="button-contact-submit">{status.state === 'sending' ? 'Отправляем…' : 'Отправить заявку'} <ArrowUpRight size={16} /></button>
+        <p className="form-disclaimer">Нажимая кнопку, вы соглашаетесь на обработку указанных данных, чтобы мы могли ответить на заявку. Данные не передаются третьим лицам.</p>
+        {status.state === 'sent' && <div role="status" className="form-success" data-testid="status-contact-success"><strong>Заявка отправлена.</strong><br />Спасибо! Ответим в течение рабочего дня.</div>}
+        {status.state === 'error' && <div role="alert" className="form-success form-error">{status.message}</div>}
       </form></section>
   </main>;
 }

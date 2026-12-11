@@ -1588,6 +1588,9 @@ html.dark .project-gallery__dot {background:rgba(255,255,255,.28);}
 .field textarea {min-height:120px;resize:vertical;}
 .form-disclaimer {font-size:10px;line-height:1.6;color:hsl(var(--muted-foreground));margin:13px 0 0;}
 .form-success {padding:22px;border-radius:15px;background:hsl(var(--secondary));margin-top:18px;font-size:13px;line-height:1.7;}
+.form-error {background:hsl(0 80% 60% / .12);color:hsl(var(--foreground));}
+.form-trap {position:absolute;left:-9999px;width:1px;height:1px;opacity:0;}
+.contact-form .hero-cta:disabled {opacity:.6;cursor:wait;}
 .notfound {min-height:55vh;display:grid;place-items:center;text-align:center;padding:50px 20px;}
 .notfound-code {font:600 clamp(90px,20vw,190px)/.9 var(--app-font-display);letter-spacing:-.12em;color:hsl(var(--primary));}
 .notfound h1 {font:600 24px var(--app-font-display);margin:20px 0 8px;}

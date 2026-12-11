@@ -20,3 +20,7 @@ export function trackPageView() {
   lastUrl = url;
   window.ym?.(METRIKA_ID, 'hit', url, { title: document.title, referer });
 }
+
+export function reachGoal(goal: string) {
+  window.ym?.(METRIKA_ID, 'reachGoal', goal);
+}
