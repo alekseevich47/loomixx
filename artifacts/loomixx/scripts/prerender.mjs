@@ -11,7 +11,15 @@ const serverDir = path.join(root, 'dist/server');
 const server = await import(pathToFileURL(path.join(serverDir, 'entry-server.js')).href);
 const { routes, render, NOT_FOUND_META, ORGANIZATION_JSON_LD, FAQ_JSON_LD, canonicalUrl, SITE_URL } = server;
 
-const template = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+// Кириллица основных шрифтов нужна на первом экране — грузим её до CSS.
+const fontPreloads = fs
+  .readdirSync(path.join(distDir, 'assets'))
+  .filter((name) => /^(manrope|unbounded)-cyrillic-wght-normal-.+\.woff2$/.test(name))
+  .map((name) => `<link rel="preload" href="/assets/${name}" as="font" type="font/woff2" crossorigin />`)
+  .join('\n    ');
+const template = fs
+  .readFileSync(path.join(distDir, 'index.html'), 'utf8')
+  .replace('</head>', () => `  ${fontPreloads}\n  </head>`);
 const SEO_BLOCK = /<!--seo:start-->[\s\S]*?<!--seo:end-->/;
 const ROOT_DIV = '<div id="root"></div>';
 if (!SEO_BLOCK.test(template) || !template.includes(ROOT_DIV)) {

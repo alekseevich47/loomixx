@@ -133,7 +133,7 @@ export default function BlurText({
   const lastIndex = elements.length - 1;
 
   return (
-    <p ref={ref} className={cn('blur-text', className)} aria-label={text}>
+    <p ref={ref} className={cn('blur-text', className)} role="img" aria-label={text}>
       {elements.map((segment, index) => {
         const enterDelay = reduceMotion ? 0 : (index * delay) / 1000;
         // обратный stagger: последние буквы уходят первыми

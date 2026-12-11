@@ -1,7 +1,5 @@
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { lazy, Suspense, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { ErrorBoundary } from '@/components/error-boundary';
-import { AiDock } from '@/components/ai-assistant';
 import { HeroOrbitScene } from '@/components/hero-orbit-scene';
 import { HeroRotatingPhrase } from '@/components/hero-rotating-phrase';
 import { DemoWaveButton } from '@/components/demo-wave-button';
@@ -11,8 +9,6 @@ import { HomePager } from '@/components/home-pager';
 import { FaqList, HomeFaq } from '@/components/home-faq';
 import { TBankOffers, TBankPaymentBlock } from '@/components/tbank-offers';
 import { LANDINGS, findLanding, type Landing } from '@/landings';
-import { Toaster } from '@/components/ui/toaster';
-import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, Blocks, Menu, MessagesSquare, Moon, Palette,
   Smartphone, Sparkles, Sun, X,
@@ -22,7 +18,7 @@ import { useViewTransitionLocation } from '@/hooks/use-view-transition-location'
 import { applyRouteMeta, getRouteMeta } from '@/seo';
 import { reachGoal, trackPageView } from '@/lib/metrika';
 
-const queryClient = new QueryClient();
+const AiDock = lazy(() => import('@/components/ai-assistant').then((m) => ({ default: m.AiDock })));
 
 type Project = {
   slug: string;
@@ -278,7 +274,7 @@ function Shell({ children, home = false }: { children: ReactNode; home?: boolean
       <Header />
       {children}
       {home ? null : <Footer />}
-      <AiDock />
+      <Suspense fallback={null}><AiDock /></Suspense>
     </div>
   );
 }
@@ -864,20 +860,17 @@ function Router() {
 
 function App({ ssrPath }: { ssrPath?: string }) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        {ssrPath ? null : <SplashScreen />}
-        <WouterRouter
-          hook={useViewTransitionLocation}
-          base={import.meta.env.BASE_URL.replace(/\/$/, '')}
-          ssrPath={ssrPath}
-        >
-          <Router />
-        </WouterRouter>
-        {ssrPath ? null : <SelectionBrush />}
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <>
+      {ssrPath ? null : <SplashScreen />}
+      <WouterRouter
+        hook={useViewTransitionLocation}
+        base={import.meta.env.BASE_URL.replace(/\/$/, '')}
+        ssrPath={ssrPath}
+      >
+        <Router />
+      </WouterRouter>
+      {ssrPath ? null : <SelectionBrush />}
+    </>
   );
 }
 

@@ -76,7 +76,7 @@ export function HeroOrbitScene() {
   }
 
   return (
-    <div className="hero-orbit hero-orbit--video" aria-label="Анимированная иллюстрация продуктовой студии">
+    <div className="hero-orbit hero-orbit--video" role="img" aria-label="Анимированная иллюстрация продуктовой студии">
       <div className="hero-orbit__video-feather">
         {videoSrc ? (
           <video

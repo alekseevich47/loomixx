@@ -63,6 +63,18 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
+    rollupOptions: process.argv.includes('--ssr')
+      ? undefined
+      : {
+          output: {
+            manualChunks(id) {
+              if (!id.includes('node_modules')) return undefined;
+              if (/[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react';
+              if (/[\\/](framer-motion|motion-dom|motion-utils)[\\/]/.test(id)) return 'motion';
+              return undefined;
+            },
+          },
+        },
   },
   server: {
     port,
