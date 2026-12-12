@@ -15,14 +15,17 @@ const TIP_HOLD_MS = 3000;
 const TIP_ENTER_MS = 980;
 const TIP_EXIT_MS = 900;
 
+type GalleryImage = { src: string; alt: string };
+
 type ProjectMediaGalleryProps = {
-  images: string[];
-  alt: string;
+  images: GalleryImage[];
+  /** Название проекта для подписей кнопок и lightbox */
+  title: string;
   /** wide — 2400×900 (по умолчанию), banner — 16:9 промо */
   variant?: 'wide' | 'banner';
 };
 
-export function ProjectMediaGallery({ images, alt, variant = 'wide' }: ProjectMediaGalleryProps) {
+export function ProjectMediaGallery({ images, title, variant = 'wide' }: ProjectMediaGalleryProps) {
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -35,6 +38,11 @@ export function ProjectMediaGallery({ images, alt, variant = 'wide' }: ProjectMe
   const lastTickRef = useRef<number | null>(null);
   const indexRef = useRef(index);
   indexRef.current = index;
+
+  const slideAlt = useCallback(
+    (i: number) => images[i]?.alt || `${title}: изображение ${i + 1} из ${images.length}`,
+    [images, title],
+  );
 
   const goTo = useCallback((next: number) => {
     const len = images.length;
@@ -139,7 +147,7 @@ export function ProjectMediaGallery({ images, alt, variant = 'wide' }: ProjectMe
         <button
           type="button"
           className="project-gallery__stage"
-          aria-label={`${alt}: открыть изображение ${index + 1} из ${images.length}`}
+          aria-label={`${title}: открыть изображение ${index + 1} из ${images.length}`}
           onFocus={() => setHovered(true)}
           onBlur={() => setHovered(false)}
           onClick={() => openLightbox(index)}
@@ -147,9 +155,9 @@ export function ProjectMediaGallery({ images, alt, variant = 'wide' }: ProjectMe
           <div className="project-gallery__viewport">
             <AnimatePresence initial={false}>
               <motion.img
-                key={images[index]}
-                src={images[index]}
-                alt={`${alt}: изображение ${index + 1} из ${images.length}`}
+                key={images[index].src}
+                src={images[index].src}
+                alt={slideAlt(index)}
                 className="project-gallery__image"
                 initial={reduceMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -174,13 +182,13 @@ export function ProjectMediaGallery({ images, alt, variant = 'wide' }: ProjectMe
 
       {images.length > 1 ? (
         <div className="project-gallery__dots" role="tablist" aria-label="Слайды проекта">
-          {images.map((src, i) => (
+          {images.map((image, i) => (
             <button
-              key={src}
+              key={image.src}
               type="button"
               role="tab"
               aria-selected={i === index}
-              aria-label={`Слайд ${i + 1}`}
+              aria-label={image.alt}
               className={`project-gallery__dot${i === index ? ' is-active' : ''}`}
               onClick={() => goTo(i)}
             />
@@ -193,7 +201,7 @@ export function ProjectMediaGallery({ images, alt, variant = 'wide' }: ProjectMe
           className={`project-lightbox border-0 bg-transparent p-0 shadow-none sm:rounded-none max-w-none w-screen h-[100dvh] max-h-[100dvh] left-0 top-0 translate-x-0 translate-y-0 overflow-hidden gap-0 [&>button]:hidden${variant === 'banner' ? ' project-lightbox--banner' : ''}`}
           aria-describedby={undefined}
         >
-          <DialogTitle className="sr-only">{alt}</DialogTitle>
+          <DialogTitle className="sr-only">{title}</DialogTitle>
           <DialogDescription className="sr-only">
             Полноэкранный просмотр. Автосмена отключена. Выберите миниатюру внизу.
           </DialogDescription>
@@ -204,9 +212,9 @@ export function ProjectMediaGallery({ images, alt, variant = 'wide' }: ProjectMe
             <div className="project-lightbox__stage">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.img
-                  key={images[lightboxIndex]}
-                  src={images[lightboxIndex]}
-                  alt={`${alt}: изображение ${lightboxIndex + 1} из ${images.length}`}
+                  key={images[lightboxIndex].src}
+                  src={images[lightboxIndex].src}
+                  alt={slideAlt(lightboxIndex)}
                   className="project-lightbox__image"
                   initial={reduceMotion ? false : { opacity: 0.35 }}
                   animate={{ opacity: 1 }}
@@ -218,17 +226,17 @@ export function ProjectMediaGallery({ images, alt, variant = 'wide' }: ProjectMe
             </div>
             {images.length > 1 ? (
               <div className="project-lightbox__thumbs" role="list">
-                {images.map((src, i) => (
+                {images.map((image, i) => (
                   <button
-                    key={src}
+                    key={image.src}
                     type="button"
                     role="listitem"
                     className={`project-lightbox__thumb${i === lightboxIndex ? ' is-active' : ''}`}
-                    aria-label={`Показать изображение ${i + 1}`}
+                    aria-label={image.alt}
                     aria-current={i === lightboxIndex ? 'true' : undefined}
                     onClick={() => setLightboxIndex(i)}
                   >
-                    <img src={src} alt="" draggable={false} />
+                    <img src={image.src} alt="" draggable={false} />
                   </button>
                 ))}
               </div>

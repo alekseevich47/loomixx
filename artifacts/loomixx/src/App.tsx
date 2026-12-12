@@ -37,10 +37,12 @@ type Project = {
   desc: string;
   /** Rich-описание в хедере кейса (логотипы, градиенты) */
   descContent?: ReactNode;
-  /** Обложка списка `/projects` (WebP) */
+  /** Обложка списка `/projects` */
   coverImage?: string;
+  /** Alt обложки для SEO и a11y */
+  coverAlt?: string;
   /** Слайды кейса; автосмена + lightbox */
-  gallery?: string[];
+  gallery?: { src: string; alt: string }[];
   /** wide — широкие скрины (теннис), banner — 16:9 промо */
   galleryVariant?: 'wide' | 'banner';
   format?: string;
@@ -119,10 +121,20 @@ export const projects: Project[] = [
     approach:
       'Сначала зафиксировали главное действие — запись на тренировку и работу с абонементом. Вокруг него выстроили ленту, турнир, рейтинг и магазин так, чтобы они поддерживали сценарий, а не конкурировали с ним.',
     coverImage: `${ASSET_BASE}assets/projects/tennis/preview.webp`,
+    coverAlt: 'Мини-приложение теннисной секции в Telegram и MAX: запись на тренировки, рейтинг и лента в одном окне',
     gallery: [
-      `${ASSET_BASE}assets/projects/tennis/modal_1.webp`,
-      `${ASSET_BASE}assets/projects/tennis/modal_2.webp`,
-      `${ASSET_BASE}assets/projects/tennis/modal_3.webp`,
+      {
+        src: `${ASSET_BASE}assets/projects/tennis/modal_1.webp`,
+        alt: 'Мини-приложение теннисной секции: экран ленты новостей и расписания тренировок в мессенджере',
+      },
+      {
+        src: `${ASSET_BASE}assets/projects/tennis/modal_2.webp`,
+        alt: 'Мини-приложение теннисной секции: запись на тренировку и управление абонементом',
+      },
+      {
+        src: `${ASSET_BASE}assets/projects/tennis/modal_3.webp`,
+        alt: 'Мини-приложение теннисной секции: турнирная сетка и рейтинг игроков',
+      },
     ],
     servicePath: '/services/mini-app',
   },
@@ -145,7 +157,13 @@ export const projects: Project[] = [
     approach:
       'Сделали упор на скорость и доверие: лёгкая вёрстка без фреймворков, адаптив под пять размеров экранов, микроразметка Schema.org для поисковиков и спокойная визуальная система, в которой легко найти нужную услугу и врача.',
     coverImage: `${ASSET_BASE}assets/projects/estetic-smile/preview.jpg`,
-    gallery: [`${ASSET_BASE}assets/projects/estetic-smile/preview.jpg`],
+    coverAlt: 'Сайт стоматологической клиники Estetic Smile: услуги, врачи, прайс и запись на приём',
+    gallery: [
+      {
+        src: `${ASSET_BASE}assets/projects/estetic-smile/preview.jpg`,
+        alt: 'Главный экран сайта стоматологии Estetic Smile — услуги клиники, специалисты и онлайн-запись',
+      },
+    ],
     link: { href: 'https://эстетиксмайл.рф', label: 'Открыть сайт клиники' },
     servicePath: '/services/sajt',
   },
@@ -168,11 +186,24 @@ export const projects: Project[] = [
     approach:
       'Нативная разработка на Kotlin и Jetpack Compose: приложение работает быстро, бережно расходует батарею и сохраняет данные локально. Логика покрыта сотнями юнит-тестов, а сборка оптимизирована для публикации в RuStore.',
     coverImage: `${ASSET_BASE}assets/projects/notes/preview.jpg`,
+    coverAlt: 'Android-приложение Заметки: список заметок с поиском и голосовым вводом, доступно в RuStore',
     gallery: [
-      `${ASSET_BASE}assets/projects/notes/gallery-1.jpg`,
-      `${ASSET_BASE}assets/projects/notes/gallery-2.jpg`,
-      `${ASSET_BASE}assets/projects/notes/gallery-3.jpg`,
-      `${ASSET_BASE}assets/projects/notes/gallery-4.jpg`,
+      {
+        src: `${ASSET_BASE}assets/projects/notes/gallery-1.jpg`,
+        alt: 'Приложение Заметки для Android: запись голосом и офлайн-распознавание речи в текст',
+      },
+      {
+        src: `${ASSET_BASE}assets/projects/notes/gallery-2.jpg`,
+        alt: 'Приложение Заметки: виджет быстрой голосовой записи на главном экране Android',
+      },
+      {
+        src: `${ASSET_BASE}assets/projects/notes/gallery-3.jpg`,
+        alt: 'Приложение Заметки: удобный просмотр заметки со списком дел и форматированием текста',
+      },
+      {
+        src: `${ASSET_BASE}assets/projects/notes/gallery-4.jpg`,
+        alt: 'Приложение Заметки: список заметок с поиском — планы, задачи и покупки в одном месте',
+      },
     ],
     galleryVariant: 'banner',
     link: { href: 'https://www.rustore.ru/catalog/app/com.alekseevich47.notes', label: 'Открыть в RuStore' },
@@ -197,7 +228,13 @@ export const projects: Project[] = [
     approach:
       'Хотели, чтобы сайт студии сам был кейсом: быстрым, аккуратным в деталях и полезным. Поэтому здесь есть всё, что мы делаем для клиентов, — от дизайна и анимаций до SEO-основы и AI-ассистента.',
     coverImage: `${ASSET_BASE}assets/projects/loomixx/preview.webp`,
-    gallery: [`${ASSET_BASE}assets/projects/loomixx/preview.webp`],
+    coverAlt: 'Сайт продуктовой студии Loomixx с AI-ассистентом Люмик на главной странице',
+    gallery: [
+      {
+        src: `${ASSET_BASE}assets/projects/loomixx/preview.webp`,
+        alt: 'Сайт студии Loomixx: главная страница с портфолио услуг и чатом AI-ассистента Люмик',
+      },
+    ],
     servicePath: '/services/ai-assistant',
   },
   { slug: 'northline', title: 'Northline — новые маршруты', type: 'Веб-приложение', year: 'Концепт', color: '#c4d8d2', category: 'Веб-приложения', headline: 'Планируйте путь, а не вкладки', desc: 'Прототип сервиса для планирования небольших путешествий — от первого сохранённого места до собранного маршрута.' },
@@ -307,7 +344,7 @@ function ProjectArtwork({ project, detail = false }: { project: Project; detail?
         style={{ '--project-bg': project.color } as CSSProperties}
         data-testid={`artwork-${project.slug}`}
       >
-        <img className="project-cover__photo" src={project.coverImage} alt={`${project.title} — обложка проекта`} loading="lazy" decoding="async" />
+        <img className="project-cover__photo" src={project.coverImage} alt={project.coverAlt ?? `${project.title} — обложка проекта`} loading="lazy" decoding="async" />
         <div className="project-meta"><span>{project.type}</span><span>{project.year}</span></div>
       </div>
     );
@@ -421,7 +458,7 @@ function ProjectDetail({ slug }: { slug?: string }) {
         <Link href="/projects" className="back-link" data-testid="link-back-projects"><ArrowLeft size={15} />Все проекты</Link>
         <div className="project-detail-title"><h1>{project.title}</h1><p>{project.descContent ?? project.desc}</p></div>
         {project.gallery?.length
-          ? <ProjectMediaGallery images={project.gallery} alt={project.title} variant={project.galleryVariant} />
+          ? <ProjectMediaGallery images={project.gallery} title={project.title} variant={project.galleryVariant} />
           : <ProjectArtwork project={project} detail />}
       </section>
       <section className="detail-grid">
