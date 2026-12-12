@@ -36,7 +36,7 @@ export function CookieBanner() {
       </p>
       <div className="cookie-banner__actions">
         <button type="button" className="cookie-banner__btn cookie-banner__btn--ghost" onClick={decline} data-testid="button-cookie-decline">
-          Только необходимые
+          Отклонить
         </button>
         <button type="button" className="cookie-banner__btn" onClick={accept} data-testid="button-cookie-accept">
           Принять
