@@ -205,7 +205,6 @@ export const projects: Project[] = [
         alt: 'Приложение Заметки: список заметок с поиском — планы, задачи и покупки в одном месте',
       },
     ],
-    galleryVariant: 'banner',
     link: { href: 'https://www.rustore.ru/catalog/app/com.alekseevich47.notes', label: 'Открыть в RuStore' },
     servicePath: '/services/android',
   },
