@@ -17,7 +17,7 @@ export const SKILLS: { name: string; tip: string }[] = [
   { name: 'Backend / API', tip: 'Node.js + Express, PocketBase с серверными хуками, REST, OpenAPI, вебхуки' },
   { name: 'Базы данных', tip: 'SQLite и Room: схемы, уникальные индексы, миграции без потери данных' },
   { name: 'Боты и Mini Apps', tip: 'Telegram и MAX: Bot API, Mini Apps, авторизация по initData, уведомления' },
-  { name: 'AI в продукте', tip: 'LLM-ассистент на DeepSeek API, офлайн-распознавание речи через ONNX' },
+  { name: 'AI в продукте', tip: 'LLM-ассистент на любом API, офлайн-распознавание речи через ONNX' },
   { name: 'Анимации', tip: 'GSAP, framer-motion, View Transitions API, микроанимации интерфейса' },
   { name: 'Деплой', tip: 'Docker, VPS, Nginx, домены, SSL и базовая безопасность' },
   { name: 'Linux / DevOps', tip: 'systemd, Bash-скрипты деплоя, бэкапы через rclone, watchdog и алерты' },

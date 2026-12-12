@@ -3,10 +3,16 @@ import { useReducedMotion } from 'framer-motion';
 
 type DemoWaveButtonProps = {
   label?: string;
+  href?: string;
 };
 
-/** CTA с градиентом и SVG-искажением текста у курсора. Пока без навигации. */
-export function DemoWaveButton({ label = 'Открыть демоверсию' }: DemoWaveButtonProps) {
+const TENNIS_DEMO_URL = 'https://alekseevich47.github.io/tennis-demo-app/';
+
+/** CTA с градиентом и SVG-искажением текста у курсора. */
+export function DemoWaveButton({
+  label = 'Открыть демоверсию',
+  href = TENNIS_DEMO_URL,
+}: DemoWaveButtonProps) {
   const reduceMotion = useReducedMotion();
   const filterId = useId().replace(/:/g, '');
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -61,7 +67,10 @@ export function DemoWaveButton({ label = 'Открыть демоверсию' }
       onPointerEnter={onEnter}
       onPointerMove={onMove}
       onPointerLeave={onLeave}
-      onClick={(e) => e.preventDefault()}
+      onClick={() => {
+        if (!href) return;
+        window.open(href, '_blank', 'noopener,noreferrer');
+      }}
     >
       <svg className="demo-wave-btn__defs" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>

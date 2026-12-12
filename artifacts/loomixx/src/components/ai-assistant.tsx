@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { aiChat } from '@workspace/api-client-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { X } from 'lucide-react';
 import { useLocation } from 'wouter';
 
 export const AI_PLACEHOLDERS = [
@@ -509,9 +510,10 @@ type AiPanelProps = {
   suggestions: readonly string[];
   path?: string;
   autoFocus?: boolean;
+  onClose?: () => void;
 };
 
-function AiPanel({ suggestions, path, autoFocus = false }: AiPanelProps) {
+function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps) {
   const [value, setValue] = useState('');
   const [messages, setMessages] = useState<AiMessage[]>(() => readAiHistory());
   const [busy, setBusy] = useState(false);
@@ -610,6 +612,17 @@ function AiPanel({ suggestions, path, autoFocus = false }: AiPanelProps) {
             <span className="ai-panel-online" title="на связи" aria-label="на связи" />
           </span>
         </div>
+        {onClose ? (
+          <button
+            type="button"
+            className="ai-panel-close"
+            aria-label="Закрыть чат"
+            data-testid="ai-panel-close"
+            onClick={onClose}
+          >
+            <X size={16} strokeWidth={2.25} aria-hidden />
+          </button>
+        ) : null}
       </header>
 
       {showThread ? (
@@ -852,7 +865,7 @@ export function AiDock() {
             transition={{ duration: reduceMotion ? 0 : 0.4, ease: EASE }}
             style={{ transformOrigin: 'bottom center' }}
           >
-            <AiPanel suggestions={suggestions} path={location} autoFocus />
+            <AiPanel suggestions={suggestions} path={location} autoFocus onClose={() => setOpen(false)} />
           </motion.div>
         ) : (
           <motion.button
