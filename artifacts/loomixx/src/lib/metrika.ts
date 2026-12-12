@@ -1,11 +1,5 @@
 const METRIKA_ID = 115002716;
 
-declare global {
-  interface Window {
-    ym?: (id: number, method: string, ...args: unknown[]) => void;
-  }
-}
-
 let lastUrl: string | null = null;
 
 /** Первый просмотр шлёт сам `init`; дальше — `hit` на каждую SPA-навигацию. */

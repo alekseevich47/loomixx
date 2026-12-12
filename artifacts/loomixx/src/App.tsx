@@ -8,7 +8,10 @@ import { SplashScreen } from '@/components/splash-screen';
 import { HomePager } from '@/components/home-pager';
 import { FaqList, HomeFaq } from '@/components/home-faq';
 import { TBankOffers, TBankPaymentBlock } from '@/components/tbank-offers';
+import { CookieBanner } from '@/components/cookie-banner';
+import { LegalDocPage } from '@/components/legal-doc-page';
 import { LANDINGS, findLanding, type Landing } from '@/landings';
+import { LEGAL, LEGAL_DOCS } from '@/legal';
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, Blocks, Menu, MessagesSquare, Moon, Palette,
   Smartphone, Sparkles, Sun, X,
@@ -257,14 +260,21 @@ function Header() {
 function Footer() {
   return <footer className="container-wide footer">
     <div className="footer-top">
-      <div><Link href="/" className="brand" data-testid="link-footer-brand"><span className="brand-mark">l</span><span>loomixx</span></Link><p className="footer-blurb">Небольшая продуктовая студия. Превращаем хорошие идеи в понятные цифровые продукты.</p></div>
+      <div>
+        <Link href="/" className="brand" data-testid="link-footer-brand"><span className="brand-mark">l</span><span>loomixx</span></Link>
+        <p className="footer-blurb">Небольшая продуктовая студия. Превращаем хорошие идеи в понятные цифровые продукты.</p>
+        <p className="footer-legal">
+          {LEGAL.fullName}<br />
+          ИНН {LEGAL.inn} · ОГРНИП {LEGAL.ogrnip}
+        </p>
+      </div>
       <div className="footer-links">
         <div className="footer-col"><strong>Услуги</strong>{LANDINGS.map((landing) => <Link key={landing.path} href={landing.path}>{landing.name}</Link>)}</div>
         <div className="footer-col"><strong>Навигация</strong><Link href="/services">Услуги</Link><Link href="/projects">Проекты</Link><Link href="/about">Студия</Link><a href={RESUME_URL} target="_blank" rel="noreferrer">Резюме</a></div>
-        <div className="footer-col"><strong>Начать</strong><Link href="/contact">Обсудить задачу</Link><Link href="/contact">Задать вопрос</Link></div>
+        <div className="footer-col"><strong>Документы</strong><Link href="/privacy">Политика ПД</Link><Link href="/consent">Согласие</Link><Link href="/offer">Оферта</Link><Link href="/contact">Обсудить задачу</Link></div>
       </div>
     </div>
-    <div className="footer-bottom"><span>© Loomixx · независимая студия</span><span>Сделано с вниманием к деталям</span></div>
+    <div className="footer-bottom"><span>© Loomixx · {LEGAL.shortName}</span><span>Сделано с вниманием к деталям</span></div>
   </footer>;
 }
 
@@ -470,13 +480,21 @@ function Contact() {
     }
   }
   return <main className="container-wide"><section className="page-hero"><Eyebrow>Обсудим вашу задачу</Eyebrow><h1>С чего начнём<br /><em>вместе?</em></h1><p className="page-lead">Пара строк о вашей идее — и мы поймём, чем можем помочь. Никаких обязательств, только предметный разговор.</p></section>
-    <section className="contact-layout"><div className="contact-info"><h2>Можно начать просто.</h2><p>Не обязательно приходить с готовым техническим заданием. Достаточно рассказать, что хочется изменить или создать.</p><div className="contact-meta"><span>Что происходит дальше</span><strong>Ответим в течение рабочего дня и предложим короткий созвон.</strong></div><div className="contact-meta"><span>Можно написать напрямую</span><p><a href={`mailto:${LEAD_EMAIL}`}>{LEAD_EMAIL}</a></p></div><div className="contact-meta"><span>Оплата для клиентов Т-Банка</span><p>Рассрочка до 12 месяцев и кэшбэк 20% — нажмите на стикер, чтобы узнать условия.</p><TBankOffers /></div></div>
+    <section className="contact-layout"><div className="contact-info"><h2>Можно начать просто.</h2><p>Не обязательно приходить с готовым техническим заданием. Достаточно рассказать, что хочется изменить или создать.</p><div className="contact-meta"><span>Что происходит дальше</span><strong>Ответим в течение рабочего дня и предложим короткий созвон.</strong></div><div className="contact-meta"><span>Можно написать напрямую</span><p><a href={`mailto:${LEAD_EMAIL}`}>{LEAD_EMAIL}</a></p></div><div className="contact-meta"><span>Исполнитель</span><p>{LEGAL.fullName}<br />ИНН {LEGAL.inn}<br />ОГРНИП {LEGAL.ogrnip}</p></div><div className="contact-meta"><span>Оплата для клиентов Т-Банка</span><p>Рассрочка до 12 месяцев и кэшбэк 20% — нажмите на стикер, чтобы узнать условия. Не является публичной офертой — условия в <Link href="/offer">оферте</Link>.</p><TBankOffers /></div></div>
       <form className="contact-form" onSubmit={handleSubmit} data-testid="form-contact"><div className="form-row"><div className="field"><label htmlFor="name">Как к вам обращаться</label><input id="name" name="name" required placeholder="Ваше имя" data-testid="input-contact-name" /></div><div className="field"><label htmlFor="contact">Почта, телефон или Telegram</label><input id="contact" name="contact" required maxLength={200} placeholder="name@example.com или @username" data-testid="input-contact-email" /></div></div>
         <div className="field"><label htmlFor="kind">Что хотите создать</label><select id="kind" name="kind" defaultValue="" required data-testid="select-contact-project"><option value="" disabled>Выберите направление</option><option>Сайт или лендинг</option><option>Мини-приложение (Telegram / MAX)</option><option>Приложение для Android</option><option>Веб-приложение или CRM</option><option>AI-ассистент или чат-бот</option><option>Пока не уверен(а)</option></select></div>
         <div className="field"><label htmlFor="message">Коротко о задаче</label><textarea id="message" name="message" required maxLength={4000} placeholder="Идея, контекст или вопрос — как удобно." data-testid="input-contact-message" /></div>
+        <label className="form-consent">
+          <input type="checkbox" name="consent" value="yes" required data-testid="checkbox-contact-consent" />
+          <span>
+            Соглашаюсь на обработку персональных данных по{' '}
+            <Link href="/privacy">политике</Link> и{' '}
+            <Link href="/consent">согласию</Link> (ФЗ-152)
+          </span>
+        </label>
         <input className="form-trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         <button className="hero-cta" type="submit" disabled={status.state === 'sending'} data-testid="button-contact-submit">{status.state === 'sending' ? 'Отправляем…' : 'Отправить заявку'} <ArrowUpRight size={16} /></button>
-        <p className="form-disclaimer">Нажимая кнопку, вы соглашаетесь на обработку указанных данных, чтобы мы могли ответить на заявку. Данные не передаются третьим лицам.</p>
+        <p className="form-disclaimer">Данные нужны, чтобы ответить на заявку. Подробности — в политике обработки персональных данных.</p>
         {status.state === 'sent' && <div role="status" className="form-success" data-testid="status-contact-success"><strong>Заявка отправлена.</strong><br />Спасибо! Ответим в течение рабочего дня.</div>}
         {status.state === 'error' && <div role="alert" className="form-success form-error">{status.message}</div>}
       </form></section>
@@ -848,6 +866,9 @@ function Router() {
           <Route path="/projects/:slug">{(params) => <ProjectDetail slug={params.slug} />}</Route>
           <Route path="/about" component={About} />
           <Route path="/contact" component={Contact} />
+          {LEGAL_DOCS.map((doc) => (
+            <Route key={doc.path} path={doc.path}>{() => <LegalDocPage doc={doc} />}</Route>
+          ))}
           {LANDINGS.map((landing) => (
             <Route key={landing.path} path={landing.path}>{() => <LandingPage landing={landing} />}</Route>
           ))}
@@ -869,6 +890,7 @@ function App({ ssrPath }: { ssrPath?: string }) {
       >
         <Router />
       </WouterRouter>
+      {ssrPath ? null : <CookieBanner />}
       {ssrPath ? null : <SelectionBrush />}
     </>
   );

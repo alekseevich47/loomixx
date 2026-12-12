@@ -3,6 +3,7 @@ export const SITE_NAME = 'Loomixx';
 export const OG_IMAGE = `${SITE_URL}/og-image.png`;
 
 import { LANDINGS } from './landings';
+import { LEGAL, LEGAL_DOCS } from './legal';
 
 export type RouteMeta = {
   path: string;
@@ -15,7 +16,7 @@ export type RouteMeta = {
 export type ProjectMetaSource = { slug: string; title: string; desc: string };
 
 const DEFAULT_DESCRIPTION =
-  'Loomixx — продуктовая студия из Кемерова: разработка сайтов и лендингов, мини-приложений для Telegram и MAX, Android-приложений, CRM и AI-ассистентов под задачи бизнеса.';
+  'Loomixx — продуктовая студия из Кемерово: разработка сайтов и лендингов, мини-приложений для Telegram и MAX, Android-приложений, CRM и AI-ассистентов под задачи бизнеса.';
 
 export const STATIC_ROUTES: RouteMeta[] = [
   {
@@ -39,7 +40,7 @@ export const STATIC_ROUTES: RouteMeta[] = [
     path: '/about',
     title: 'О студии | Loomixx',
     description:
-      'Loomixx — независимая продуктовая студия из Кемерова. Делаем цифровые продукты, которые уважают время и внимание людей: ясно, честно, с вниманием к деталям.',
+      'Loomixx — независимая продуктовая студия из Кемерово. Делаем цифровые продукты, которые уважают время и внимание людей: ясно, честно, с вниманием к деталям.',
   },
   {
     path: '/contact',
@@ -47,6 +48,11 @@ export const STATIC_ROUTES: RouteMeta[] = [
     description:
       'Расскажите о задаче: сайт, веб-приложение или мини-приложение для бизнеса. Начнём с короткого разговора — без обязательств и готового ТЗ.',
   },
+  ...LEGAL_DOCS.map((doc) => ({
+    path: doc.path,
+    title: doc.metaTitle,
+    description: doc.metaDescription,
+  })),
 ];
 
 export const NOT_FOUND_META: RouteMeta = {
@@ -130,10 +136,13 @@ export const ORGANIZATION_JSON_LD = {
       url: `${SITE_URL}/`,
       logo: `${SITE_URL}/favicon.svg`,
       description: DEFAULT_DESCRIPTION,
-      address: { '@type': 'PostalAddress', addressLocality: 'Кемерово', addressCountry: 'RU' },
+      address: { '@type': 'PostalAddress', addressLocality: LEGAL.city, addressCountry: 'RU' },
       areaServed: 'RU',
+      taxID: LEGAL.inn,
+      identifier: { '@type': 'PropertyValue', name: 'ОГРНИП', value: LEGAL.ogrnip },
       founder: { '@type': 'Person', name: 'Николай Кабенюк', url: 'https://resume.loomixx.ru/' },
       sameAs: ['https://resume.loomixx.ru/'],
+      email: LEGAL.email,
     },
     {
       '@type': 'WebSite',

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'wouter';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { TBANK_DISCLAIMER, TBANK_OFFERS, type TBankOffer } from '@/tbank';
 
@@ -47,7 +48,10 @@ export function TBankPaymentBlock({ title = 'Удобная оплата для 
       <div className="tbank-block__copy">
         <h2 id="tbank-block-title">{title}</h2>
         {TBANK_OFFERS.map((offer) => <p key={offer.id}><strong>{offer.title}.</strong> {offer.summary}</p>)}
-        <p className="tbank-block__note">Нажмите на стикер, чтобы посмотреть условия. {TBANK_DISCLAIMER}</p>
+        <p className="tbank-block__note">
+          Нажмите на стикер, чтобы посмотреть условия. {TBANK_DISCLAIMER}{' '}
+          Услуги студии — по <Link href="/offer">публичной оферте</Link>.
+        </p>
       </div>
       <TBankOffers className="tbank-offers--stack" />
     </section>

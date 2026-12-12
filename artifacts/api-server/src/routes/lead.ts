@@ -51,9 +51,18 @@ router.post("/lead", async (req, res) => {
   const kind = field(req.body, "kind", 80);
   const message = field(req.body, "message", 4000);
   const page = field(req.body, "page", 200);
+  const consent = field(req.body, "consent", 10);
 
   if (!name || !contact || !message) {
     res.status(400).json({ message: "Заполните имя, контакт и описание задачи.", code: "invalid_body" });
+    return;
+  }
+
+  if (consent !== "yes") {
+    res.status(400).json({
+      message: "Нужно согласие на обработку персональных данных.",
+      code: "consent_required",
+    });
     return;
   }
 
