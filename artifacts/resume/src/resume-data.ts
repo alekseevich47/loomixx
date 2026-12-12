@@ -6,14 +6,14 @@ export const GITHUB = 'https://github.com/alekseevich47';
 export const SITE = 'https://loomixx.ru';
 
 export const SKILLS: { name: string; tip: string }[] = [
-  { name: 'AI-coding', tip: 'Разработка в связке AI-инструментов: Cursor, ChatGPT, DeepSeek' },
+  { name: 'AI-coding', tip: 'Разработка продуктов в связке AI-инструментов: Cursor, ChatGPT, DeepSeek и другие' },
   { name: 'Нейросети', tip: 'Генерация изображений, промпт-инжениринг, подключение ассистентов' },
   { name: 'Photoshop', tip: 'Ретушь, макеты, подготовка визуалов для продуктов' },
   { name: 'Продуктовое мышление', tip: 'От идеи и сценария до рабочего MVP' },
   { name: 'Word / Excel', tip: 'Документы, таблицы, быстрые расчёты и отчёты' },
   { name: 'HTML / CSS / JS', tip: 'Адаптивная вёрстка и клиентская логика' },
-  { name: 'React / TypeScript', tip: 'SPA на React 18–19, строгий TypeScript, Vite, TanStack Query, SWR' },
-  { name: 'Android / Kotlin', tip: 'Нативные приложения на Jetpack Compose, Room, Hilt и Coroutines' },
+  { name: 'React / TypeScript', tip: 'SPA на React, TypeScript, Vite, TanStack Query, SWR' },
+  { name: 'Android / Kotlin', tip: 'Нативные приложения на Jetpack Compose, Room, Hilt и Coroutines/Flow, Sherpa-ONNX, GigaAM' },
   { name: 'Backend / API', tip: 'Node.js + Express, PocketBase с серверными хуками, REST, OpenAPI, вебхуки' },
   { name: 'Базы данных', tip: 'SQLite и Room: схемы, уникальные индексы, миграции без потери данных' },
   { name: 'Боты и Mini Apps', tip: 'Telegram и MAX: Bot API, Mini Apps, авторизация по initData, уведомления' },
@@ -238,7 +238,7 @@ export const PROJECTS = [
     desc: 'Приложение для заметок',
     modalTitle: 'Заметки — приложение на ОС Android',
     image: '/assets/project-notes.webp',
-    href: 'https://www.rustore.ru/catalog/app/com.alekseevich47.notes',
+    href: `${SITE}/projects/notes`,
     body: 'Нативное приложение с функцией записи голосовых заметок, транскрибация аудио и создание по ним текстовых записей. Ручное создание текстовых заметок с функционалом форматирования текста. В будущем подключение локального AI-агента для создания напоминаний, автоматического форматирования введенного голосом текста.',
     status: 'В продакшене (поддержка)',
     stack: [
@@ -310,7 +310,7 @@ export const PROJECTS = [
     desc: 'Лендинг стоматологической клиники',
     modalTitle: 'Estetic Smile',
     image: '/assets/project-estetic-smile.jpg',
-    href: 'https://эстетиксмайл.рф',
+    href: `${SITE}/projects/estetic-smile`,
     body: 'Многостраничный сайт стоматологической клиники: услуги, врачи, прайс с поиском, отзывы. Работает быстро на любом устройстве и обходится без фреймворков.',
     status: 'В продакшене',
     stack: [

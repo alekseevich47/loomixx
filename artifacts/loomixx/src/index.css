@@ -1427,6 +1427,11 @@ body.ai-scroll-dragging {
 }
 .project-gallery__viewport {position:absolute;inset:0;}
 .project-gallery__image {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;}
+.project-gallery--banner .project-gallery__stage {aspect-ratio:16 / 9;background:#ebe4f5;}
+.project-lightbox--banner .project-lightbox__thumb {aspect-ratio:16 / 9;}
+@media (max-width:850px) {
+  .project-gallery--banner .project-gallery__image {object-fit:contain;}
+}
 .project-gallery__viewport > img + img,
 .project-gallery__viewport > .project-gallery__image {z-index:1;}
 .project-gallery__viewport > .project-gallery__image:last-child {z-index:2;}

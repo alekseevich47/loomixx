@@ -18,9 +18,11 @@ const TIP_EXIT_MS = 900;
 type ProjectMediaGalleryProps = {
   images: string[];
   alt: string;
+  /** wide — 2400×900 (по умолчанию), banner — 16:9 промо */
+  variant?: 'wide' | 'banner';
 };
 
-export function ProjectMediaGallery({ images, alt }: ProjectMediaGalleryProps) {
+export function ProjectMediaGallery({ images, alt, variant = 'wide' }: ProjectMediaGalleryProps) {
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -95,7 +97,7 @@ export function ProjectMediaGallery({ images, alt }: ProjectMediaGalleryProps) {
   if (images.length === 0) return null;
 
   return (
-    <div className="project-gallery" data-testid="project-gallery">
+    <div className={`project-gallery${variant === 'banner' ? ' project-gallery--banner' : ''}`} data-testid="project-gallery">
       <div
         className="project-gallery__frame"
         onMouseEnter={() => setHovered(true)}
@@ -188,7 +190,7 @@ export function ProjectMediaGallery({ images, alt }: ProjectMediaGalleryProps) {
 
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
         <DialogContent
-          className="project-lightbox border-0 bg-transparent p-0 shadow-none sm:rounded-none max-w-none w-screen h-[100dvh] max-h-[100dvh] left-0 top-0 translate-x-0 translate-y-0 overflow-hidden gap-0 [&>button]:hidden"
+          className={`project-lightbox border-0 bg-transparent p-0 shadow-none sm:rounded-none max-w-none w-screen h-[100dvh] max-h-[100dvh] left-0 top-0 translate-x-0 translate-y-0 overflow-hidden gap-0 [&>button]:hidden${variant === 'banner' ? ' project-lightbox--banner' : ''}`}
           aria-describedby={undefined}
         >
           <DialogTitle className="sr-only">{alt}</DialogTitle>

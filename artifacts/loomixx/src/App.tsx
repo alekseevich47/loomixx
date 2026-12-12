@@ -39,8 +39,10 @@ type Project = {
   descContent?: ReactNode;
   /** Обложка списка `/projects` (WebP) */
   coverImage?: string;
-  /** Слайды кейса (WebP); автосмена 3с + lightbox */
+  /** Слайды кейса; автосмена + lightbox */
   gallery?: string[];
+  /** wide — широкие скрины (теннис), banner — 16:9 промо */
+  galleryVariant?: 'wide' | 'banner';
   format?: string;
   status?: string;
   focus?: string;
@@ -142,8 +144,8 @@ export const projects: Project[] = [
     ],
     approach:
       'Сделали упор на скорость и доверие: лёгкая вёрстка без фреймворков, адаптив под пять размеров экранов, микроразметка Schema.org для поисковиков и спокойная визуальная система, в которой легко найти нужную услугу и врача.',
-    coverImage: `${ASSET_BASE}assets/projects/estetic-smile/preview.webp`,
-    gallery: [`${ASSET_BASE}assets/projects/estetic-smile/preview.webp`],
+    coverImage: `${ASSET_BASE}assets/projects/estetic-smile/preview.jpg`,
+    gallery: [`${ASSET_BASE}assets/projects/estetic-smile/preview.jpg`],
     link: { href: 'https://эстетиксмайл.рф', label: 'Открыть сайт клиники' },
     servicePath: '/services/sajt',
   },
@@ -165,8 +167,14 @@ export const projects: Project[] = [
     ],
     approach:
       'Нативная разработка на Kotlin и Jetpack Compose: приложение работает быстро, бережно расходует батарею и сохраняет данные локально. Логика покрыта сотнями юнит-тестов, а сборка оптимизирована для публикации в RuStore.',
-    coverImage: `${ASSET_BASE}assets/projects/notes/preview.webp`,
-    gallery: [`${ASSET_BASE}assets/projects/notes/preview.webp`],
+    coverImage: `${ASSET_BASE}assets/projects/notes/preview.jpg`,
+    gallery: [
+      `${ASSET_BASE}assets/projects/notes/gallery-1.jpg`,
+      `${ASSET_BASE}assets/projects/notes/gallery-2.jpg`,
+      `${ASSET_BASE}assets/projects/notes/gallery-3.jpg`,
+      `${ASSET_BASE}assets/projects/notes/gallery-4.jpg`,
+    ],
+    galleryVariant: 'banner',
     link: { href: 'https://www.rustore.ru/catalog/app/com.alekseevich47.notes', label: 'Открыть в RuStore' },
     servicePath: '/services/android',
   },
@@ -413,7 +421,7 @@ function ProjectDetail({ slug }: { slug?: string }) {
         <Link href="/projects" className="back-link" data-testid="link-back-projects"><ArrowLeft size={15} />Все проекты</Link>
         <div className="project-detail-title"><h1>{project.title}</h1><p>{project.descContent ?? project.desc}</p></div>
         {project.gallery?.length
-          ? <ProjectMediaGallery images={project.gallery} alt={project.title} />
+          ? <ProjectMediaGallery images={project.gallery} alt={project.title} variant={project.galleryVariant} />
           : <ProjectArtwork project={project} detail />}
       </section>
       <section className="detail-grid">
