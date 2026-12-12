@@ -34,12 +34,12 @@
   --card-foreground: 224 27% 13%;
   --popover: 40 35% 98%;
   --popover-foreground: 224 27% 13%;
-  --primary: 158 58% 35%;
+  --primary: 158 58% 28%;
   --primary-foreground: 45 30% 97%;
   --secondary: 40 22% 92%;
   --secondary-foreground: 224 27% 13%;
   --muted: 40 16% 90%;
-  --muted-foreground: 223 9% 43%;
+  --muted-foreground: 223 10% 34%;
   --accent: 24 88% 62%;
   --accent-foreground: 224 27% 13%;
   --destructive: 0 68% 52%;
@@ -209,7 +209,7 @@ html.splash-reveal .site-shell {
 .home-more-dots__row { display:flex;align-items:center;gap:7px;height:14px; }
 .home-more-dots__label {
   font-size:10.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap;
-  color:hsl(var(--muted-foreground) / .75);
+  color:hsl(var(--muted-foreground));
 }
 .home-more-dots__row span {
   width:7px;height:7px;border-radius:50%;

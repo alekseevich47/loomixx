@@ -299,7 +299,7 @@ function ProjectArtwork({ project, detail = false }: { project: Project; detail?
         style={{ '--project-bg': project.color } as CSSProperties}
         data-testid={`artwork-${project.slug}`}
       >
-        <img className="project-cover__photo" src={project.coverImage} alt="" loading="lazy" decoding="async" />
+        <img className="project-cover__photo" src={project.coverImage} alt={`${project.title} — обложка проекта`} loading="lazy" decoding="async" />
         <div className="project-meta"><span>{project.type}</span><span>{project.year}</span></div>
       </div>
     );

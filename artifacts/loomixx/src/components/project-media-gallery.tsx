@@ -147,7 +147,7 @@ export function ProjectMediaGallery({ images, alt }: ProjectMediaGalleryProps) {
               <motion.img
                 key={images[index]}
                 src={images[index]}
-                alt=""
+                alt={`${alt}: изображение ${index + 1} из ${images.length}`}
                 className="project-gallery__image"
                 initial={reduceMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -204,7 +204,7 @@ export function ProjectMediaGallery({ images, alt }: ProjectMediaGalleryProps) {
                 <motion.img
                   key={images[lightboxIndex]}
                   src={images[lightboxIndex]}
-                  alt=""
+                  alt={`${alt}: изображение ${lightboxIndex + 1} из ${images.length}`}
                   className="project-lightbox__image"
                   initial={reduceMotion ? false : { opacity: 0.35 }}
                   animate={{ opacity: 1 }}

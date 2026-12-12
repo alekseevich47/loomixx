@@ -86,7 +86,7 @@ function StackBadges({ items }: { items: readonly { name: string; tip: string }[
 
 function HeroTypewriter() {
   const [index, setIndex] = useState(0);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(HERO_PHRASES[0]);
   const [deleting, setDeleting] = useState(false);
   const reduceMotion = useRef(prefersReducedMotion());
 
@@ -132,7 +132,9 @@ function HeroTypewriter() {
 
 function ThemeToggle() {
   // Тему выставляет инлайн-скрипт в index.html до первой отрисовки — читаем её оттуда.
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  const [dark, setDark] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark'),
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -329,7 +331,6 @@ export default function App() {
               alt="Николай Кабенюк"
               width={640}
               height={609}
-              fetchPriority="high"
               decoding="async"
             />
           </div>
@@ -519,7 +520,7 @@ export default function App() {
                   onClick={() => openProject(project.id)}
                 >
                   <div className="project-thumb" data-project={project.id}>
-                    <img src={project.image} alt="" loading="lazy" decoding="async" />
+                    <img src={project.image} alt={project.title} loading="lazy" decoding="async" />
                   </div>
                   <div className="project-body">
                     <div className="project-head">

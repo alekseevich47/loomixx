@@ -218,7 +218,7 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
           <button
             type="button"
             className="home-more-dots"
-            aria-label="Пролистать к ответам на частые вопросы"
+            aria-label="Потяни вниз — пролистать к ответам на частые вопросы"
             data-testid="button-home-more"
             onClick={() => goTo(1)}
             tabIndex={page === 0 ? 0 : -1}

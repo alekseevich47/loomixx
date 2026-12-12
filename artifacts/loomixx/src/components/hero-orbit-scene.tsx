@@ -62,7 +62,7 @@ export function HeroOrbitScene() {
 
   if (reduceMotion) {
     return (
-      <div className="hero-orbit hero-orbit--static" aria-label="Иллюстрация продуктовой студии">
+      <div className="hero-orbit hero-orbit--static" role="img" aria-label="Иллюстрация продуктовой студии">
         <img
           className="hero-orbit__master"
           src={masterImg}
