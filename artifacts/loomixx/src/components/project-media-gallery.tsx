@@ -210,19 +210,21 @@ export function ProjectMediaGallery({ images, title, variant = 'wide' }: Project
               <X size={20} />
             </DialogClose>
             <div className="project-lightbox__stage">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.img
-                  key={images[lightboxIndex].src}
-                  src={images[lightboxIndex].src}
-                  alt={slideAlt(lightboxIndex)}
-                  className="project-lightbox__image"
-                  initial={reduceMotion ? false : { opacity: 0.35 }}
-                  animate={{ opacity: 1 }}
-                  exit={reduceMotion ? undefined : { opacity: 0.35 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.25, 0.1, 0.25, 1] }}
-                  draggable={false}
-                />
-              </AnimatePresence>
+              <div className="project-lightbox__frame">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.img
+                    key={images[lightboxIndex].src}
+                    src={images[lightboxIndex].src}
+                    alt={slideAlt(lightboxIndex)}
+                    className="project-lightbox__image"
+                    initial={reduceMotion ? false : { opacity: 0.35 }}
+                    animate={{ opacity: 1 }}
+                    exit={reduceMotion ? undefined : { opacity: 0.35 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.25, 0.1, 0.25, 1] }}
+                    draggable={false}
+                  />
+                </AnimatePresence>
+              </div>
             </div>
             {images.length > 1 ? (
               <div className="project-lightbox__thumbs" role="list">
