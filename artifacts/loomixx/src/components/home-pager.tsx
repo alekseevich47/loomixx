@@ -36,6 +36,8 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
       pageRef.current = next;
       armedUntilRef.current = 0;
       setPage(next);
+      // Сразу в bounce-переходе двигаем Люмика (CSS transition на bottom)
+      document.documentElement.dataset.homePage = String(next);
       busyRef.current = true;
       if (viewportRef.current) viewportRef.current.scrollTop = 0;
       // Всегда стартуем второй экран с FAQ-заголовка, даже после «жёсткого» скролла
@@ -51,6 +53,13 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
     },
     [reduceMotion, y],
   );
+
+  useEffect(() => {
+    document.documentElement.dataset.homePage = String(page);
+    return () => {
+      delete document.documentElement.dataset.homePage;
+    };
+  }, [page]);
 
   const settleHero = useCallback(
     (armed: boolean) => {

@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { aiChat } from '@workspace/api-client-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { ChevronLeft, ChevronUp, X } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { AiWidgets } from '@/components/ai-widgets';
 import { parseAiAnswer } from '@/lib/ai-widgets';
@@ -105,7 +105,8 @@ const TYPE_MS = 42;
 const DELETE_MS = 28;
 const HOLD_MS = 1600;
 const GAP_MS = 420;
-const INPUT_MIN_PX = 52;
+/** 2 строки сразу — без скачка при первом переносе: padding 10+10 + 14px * 1.45 * 2 */
+const INPUT_MIN_PX = Math.round(20 + 14 * 1.45 * 2);
 /** 3 видимые строки: padding 10+10 + 14px * 1.45 * 3 */
 const INPUT_MAX_PX = Math.round(20 + 14 * 1.45 * 3);
 const LOADING_ROTATE_MS = 2200;
@@ -376,10 +377,22 @@ function readEditableText(el: HTMLElement) {
   return (el.innerText || '').replace(/\u00a0/g, ' ').replace(/\n$/, '');
 }
 
+function inputMinPx(el: HTMLElement) {
+  const cssMin = parseFloat(getComputedStyle(el).minHeight);
+  return Number.isFinite(cssMin) && cssMin > 0 ? cssMin : INPUT_MIN_PX;
+}
+
+function inputMaxPx(el: HTMLElement) {
+  const cssMax = parseFloat(getComputedStyle(el).maxHeight);
+  return Number.isFinite(cssMax) && cssMax > 0 ? cssMax : INPUT_MAX_PX;
+}
+
 function autosizeEditable(el: HTMLElement | null) {
   if (!el) return;
+  const minPx = inputMinPx(el);
+  const maxPx = inputMaxPx(el);
   el.style.height = 'auto';
-  el.style.height = `${Math.min(Math.max(el.scrollHeight, INPUT_MIN_PX), INPUT_MAX_PX)}px`;
+  el.style.height = `${Math.min(Math.max(el.scrollHeight, minPx), maxPx)}px`;
 }
 
 function mergeRefs<T>(...refs: Array<Ref<T> | undefined>) {
@@ -584,6 +597,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
   const [messages, setMessages] = useState<AiMessage[]>(() => readAiHistory());
   const [busy, setBusy] = useState(false);
   const [bubbling, setBubbling] = useState(false);
+  const [picksOpen, setPicksOpen] = useState(false);
   const editableRef = useRef<HTMLDivElement>(null);
   const placeholderRef = useRef<HTMLSpanElement>(null);
   const threadEndRef = useRef<HTMLDivElement>(null);
@@ -603,7 +617,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
     if (!el) return;
     if (showPlaceholder && placeholderRef.current) {
       const ph = placeholderRef.current.offsetHeight;
-      el.style.height = `${Math.min(Math.max(ph, INPUT_MIN_PX), INPUT_MAX_PX)}px`;
+      el.style.height = `${Math.min(Math.max(ph, inputMinPx(el)), inputMaxPx(el))}px`;
     } else {
       autosizeEditable(el);
     }
@@ -626,14 +640,16 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
     writeAiHistory(trimmed);
   }, []);
 
-  const clearEditable = () => {
+  const blurEditable = () => {
     const el = editableRef.current;
-    if (el) el.textContent = '';
+    if (el) {
+      el.blur();
+      el.textContent = '';
+    }
     setValue('');
     requestAnimationFrame(() => {
       autosizeEditable(editableRef.current);
       syncInputScroll();
-      editableRef.current?.focus();
     });
   };
 
@@ -646,10 +662,11 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
     const question = raw.trim();
     if (!question || busy) return;
     pulseBubble();
+    setPicksOpen(false);
     const userMsg: AiMessage = { id: newAiMessageId(), role: 'user', text: question };
     persistMessages([...messages, userMsg]);
     setBusy(true);
-    clearEditable();
+    blurEditable();
 
     void (async () => {
       let answer = buildAiFallbackReply(question);
@@ -662,7 +679,6 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
       const assistantMsg: AiMessage = { id: newAiMessageId(), role: 'assistant', text: answer };
       persistMessages([...readAiHistory(), assistantMsg]);
       setBusy(false);
-      requestAnimationFrame(() => editableRef.current?.focus());
     })();
   };
 
@@ -701,39 +717,71 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
         ) : null}
       </header>
 
-      {showThread ? (
-        <AiScrollBox className="ai-thread-scroll" syncKey={threadSyncKey}>
-          <div className="ai-thread" data-testid="ai-thread">
-            {messages.map((message) =>
-              message.role === 'user' ? (
-                <div key={message.id} className="ai-msg ai-msg-user" data-testid="ai-user-message">
-                  <div className="ai-msg-body">{message.text}</div>
-                </div>
-              ) : (
-                <div
-                  key={message.id}
-                  className="ai-msg ai-msg-assistant"
-                  role="status"
-                  aria-live="polite"
-                  data-testid="ai-reply"
+      <div className={`ai-panel-stage${picksOpen ? ' is-picks' : ''}`}>
+        {picksOpen ? (
+          <div className="ai-suggest-sheet" role="dialog" aria-label="Выбор вопроса" data-testid="ai-suggest-sheet">
+            <div className="ai-suggest-sheet__bar">
+              <button
+                type="button"
+                className="ai-suggest-sheet__back"
+                aria-label="Закрыть список вопросов"
+                data-testid="ai-suggest-back"
+                onClick={() => setPicksOpen(false)}
+              >
+                <ChevronLeft size={18} strokeWidth={2.4} aria-hidden />
+              </button>
+              <span className="ai-suggest-sheet__title">Вопросы</span>
+            </div>
+            <div className="ai-chips" role="list">
+              {suggestions.map((suggestion, index) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  role="listitem"
+                  className="ai-chip"
+                  data-testid={`ai-chip-sheet-${index}`}
+                  onClick={() => submit(suggestion)}
+                  disabled={busy}
                 >
-                  <AiAssistantMessage id={message.id} text={message.text} />
-                </div>
-              ),
-            )}
-
-            {busy ? (
-              <div className="ai-msg ai-msg-loading" role="status" aria-live="polite" data-testid="ai-loading">
-                <BrandMark className="ai-brand-mark--thinking" />
-                <div className="ai-msg-body">{loadingPhrase}</div>
-              </div>
-            ) : null}
-            <div ref={threadEndRef} className="ai-thread-end" aria-hidden="true" />
+                  {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
-        </AiScrollBox>
-      ) : null}
+        ) : showThread ? (
+          <AiScrollBox className="ai-thread-scroll" syncKey={threadSyncKey}>
+            <div className="ai-thread" data-testid="ai-thread">
+              {messages.map((message) =>
+                message.role === 'user' ? (
+                  <div key={message.id} className="ai-msg ai-msg-user" data-testid="ai-user-message">
+                    <div className="ai-msg-body">{message.text}</div>
+                  </div>
+                ) : (
+                  <div
+                    key={message.id}
+                    className="ai-msg ai-msg-assistant"
+                    role="status"
+                    aria-live="polite"
+                    data-testid="ai-reply"
+                  >
+                    <AiAssistantMessage id={message.id} text={message.text} />
+                  </div>
+                ),
+              )}
 
-      <div className="ai-chips" role="list" aria-label="Примеры вопросов">
+              {busy ? (
+                <div className="ai-msg ai-msg-loading" role="status" aria-live="polite" data-testid="ai-loading">
+                  <BrandMark className="ai-brand-mark--thinking" />
+                  <div className="ai-msg-body">{loadingPhrase}</div>
+                </div>
+              ) : null}
+              <div ref={threadEndRef} className="ai-thread-end" aria-hidden="true" />
+            </div>
+          </AiScrollBox>
+        ) : null}
+      </div>
+
+      <div className="ai-chips ai-chips--desktop" role="list" aria-label="Примеры вопросов">
         {suggestions.map((suggestion, index) => (
           <button
             key={suggestion}
@@ -748,6 +796,18 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
           </button>
         ))}
       </div>
+
+      <button
+        type="button"
+        className="ai-suggest-toggle"
+        data-testid="ai-suggest-toggle"
+        aria-expanded={picksOpen}
+        onClick={() => setPicksOpen((open) => !open)}
+        disabled={busy}
+      >
+        Выбрать вопрос
+        <ChevronUp size={15} strokeWidth={2.4} aria-hidden />
+      </button>
 
       <form className="ai-composer" onSubmit={onSubmit}>
         <div className="ai-field">
@@ -900,15 +960,51 @@ export function AiDock() {
 
   useEffect(() => {
     if (!open) return;
+    const root = () => dockRef.current;
+    const insideDock = (target: EventTarget | null) =>
+      target instanceof Node && !!root()?.contains(target);
+
     const onPointerDown = (event: PointerEvent) => {
-      const root = dockRef.current;
-      if (!root) return;
-      if (event.target instanceof Node && !root.contains(event.target)) {
-        setOpen(false);
-      }
+      if (!insideDock(event.target)) setOpen(false);
     };
+
+    const onWheel = (event: WheelEvent) => {
+      if (insideDock(event.target)) return;
+      if (Math.abs(event.deltaY) < 4 && Math.abs(event.deltaX) < 4) return;
+      setOpen(false);
+    };
+
+    const onScroll = (event: Event) => {
+      if (insideDock(event.target)) return;
+      setOpen(false);
+    };
+
+    let touchStartY = Number.NaN;
+    const onTouchStart = (event: TouchEvent) => {
+      if (insideDock(event.target) || event.touches.length !== 1) {
+        touchStartY = Number.NaN;
+        return;
+      }
+      touchStartY = event.touches[0].clientY;
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      if (Number.isNaN(touchStartY) || event.touches.length !== 1) return;
+      if (Math.abs(event.touches[0].clientY - touchStartY) < 14) return;
+      setOpen(false);
+    };
+
     document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
+    window.addEventListener('wheel', onWheel, { capture: true, passive: true });
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+    window.addEventListener('touchmove', onTouchMove, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('wheel', onWheel, { capture: true });
+      window.removeEventListener('scroll', onScroll, { capture: true });
+      window.removeEventListener('touchstart', onTouchStart, { capture: true });
+      window.removeEventListener('touchmove', onTouchMove, { capture: true });
+    };
   }, [open]);
 
   return (
@@ -940,7 +1036,7 @@ export function AiDock() {
             transition={{ duration: reduceMotion ? 0 : 0.4, ease: EASE }}
             style={{ transformOrigin: 'bottom center' }}
           >
-            <AiPanel suggestions={suggestions} path={location} autoFocus onClose={() => setOpen(false)} />
+            <AiPanel suggestions={suggestions} path={location} autoFocus={false} onClose={() => setOpen(false)} />
           </motion.div>
         ) : (
           <motion.button
