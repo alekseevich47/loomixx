@@ -218,7 +218,7 @@ html.splash-reveal .site-shell {
   -webkit-backdrop-filter:blur(10px) saturate(1.1);
   box-shadow:0 4px 14px rgba(28,34,39,.08);
   cursor:pointer;
-  transition:opacity .28s cubic-bezier(.22,1,.36,1), visibility .28s;
+  transition:visibility .28s;
 }
 .home-more-dots__row { display:flex;align-items:center;gap:5px;height:12px; }
 .home-more-dots__label {
@@ -249,7 +249,7 @@ html.dark .home-more-dots:hover .home-more-dots__label { color:rgba(244,241,234,
 }
 .home-pager[data-page="1"] .home-more-dots,
 html:has(.ai-dock--home.is-open) .home-more-dots {
-  opacity:0;
+  opacity:0 !important;
   visibility:hidden;
   pointer-events:none;
 }

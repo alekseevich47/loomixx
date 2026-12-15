@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { aiChat } from '@workspace/api-client-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronLeft, ChevronUp, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { AiWidgets } from '@/components/ai-widgets';
 import { parseAiAnswer } from '@/lib/ai-widgets';
@@ -601,6 +601,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
   const editableRef = useRef<HTMLDivElement>(null);
   const placeholderRef = useRef<HTMLSpanElement>(null);
   const threadEndRef = useRef<HTMLDivElement>(null);
+  const latestReplyRef = useRef<HTMLDivElement>(null);
   const {
     viewportRef: inputScrollRef,
     thumb: inputThumb,
@@ -631,8 +632,23 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
   }, [autoFocus]);
 
   useLayoutEffect(() => {
+    if (busy) {
+      threadEndRef.current?.scrollIntoView({ block: 'end' });
+      return;
+    }
+    const last = messages.at(-1);
+    const reply = latestReplyRef.current;
+    const viewport = reply?.closest('.ai-scroll-viewport') as HTMLElement | null;
+    if (last?.role === 'assistant' && reply && viewport && reply.offsetHeight > viewport.clientHeight - 8) {
+      const question = reply.previousElementSibling as HTMLElement | null;
+      const anchor = question?.classList.contains('ai-msg-user') ? question : reply;
+      const gap = question?.classList.contains('ai-msg-user') ? 6 : 0;
+      const delta = anchor.getBoundingClientRect().top - viewport.getBoundingClientRect().top - gap;
+      viewport.scrollTop = Math.max(0, viewport.scrollTop + delta);
+      return;
+    }
     threadEndRef.current?.scrollIntoView({ block: 'end' });
-  }, [threadSyncKey]);
+  }, [threadSyncKey, busy, messages]);
 
   const persistMessages = useCallback((next: AiMessage[]) => {
     const trimmed = next.slice(-AI_HISTORY_MAX);
@@ -751,7 +767,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
         ) : showThread ? (
           <AiScrollBox className="ai-thread-scroll" syncKey={threadSyncKey}>
             <div className="ai-thread" data-testid="ai-thread">
-              {messages.map((message) =>
+              {messages.map((message, index) =>
                 message.role === 'user' ? (
                   <div key={message.id} className="ai-msg ai-msg-user" data-testid="ai-user-message">
                     <div className="ai-msg-body">{message.text}</div>
@@ -759,6 +775,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
                 ) : (
                   <div
                     key={message.id}
+                    ref={index === messages.length - 1 ? latestReplyRef : undefined}
                     className="ai-msg ai-msg-assistant"
                     role="status"
                     aria-live="polite"
@@ -806,7 +823,11 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
         disabled={busy}
       >
         Выбрать вопрос
-        <ChevronUp size={15} strokeWidth={2.4} aria-hidden />
+        {picksOpen ? (
+          <ChevronDown size={15} strokeWidth={2.4} aria-hidden />
+        ) : (
+          <ChevronUp size={15} strokeWidth={2.4} aria-hidden />
+        )}
       </button>
 
       <form className="ai-composer" onSubmit={onSubmit}>

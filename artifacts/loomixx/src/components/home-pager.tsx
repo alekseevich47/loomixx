@@ -1,4 +1,4 @@
-import { animate, motion, useMotionValue, useReducedMotion } from 'framer-motion';
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -25,11 +25,15 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
   const moreRef = useRef<HTMLDivElement>(null);
   const y = useMotionValue(0);
   const [page, setPage] = useState<0 | 1>(0);
-
   const pageRef = useRef<0 | 1>(0);
   const heightRef = useRef(0);
   const armedUntilRef = useRef(0);
   const busyRef = useRef(false);
+  /** Плашка «Потяни вниз» гаснет при bounce/stretch и возвращается у покоя */
+  const dotsOpacity = useTransform(y, (value) => {
+    if (pageRef.current !== 0) return 0;
+    return Math.max(0, 1 - Math.abs(value) / 36);
+  });
 
   const goTo = useCallback(
     (next: 0 | 1) => {
@@ -233,9 +237,10 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
       <motion.div className="home-pager__track" style={{ y }}>
         <div className="home-pager__panel home-pager__panel--hero">
           {hero}
-          <button
+          <motion.button
             type="button"
             className="home-more-dots"
+            style={{ opacity: dotsOpacity }}
             aria-label="Потяни вниз — пролистать к ответам на частые вопросы"
             data-testid="button-home-more"
             onClick={() => goTo(1)}
@@ -247,7 +252,7 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
               <span />
             </span>
             <span className="home-more-dots__label">Потяни вниз</span>
-          </button>
+          </motion.button>
         </div>
         <div ref={moreRef} className="home-pager__panel home-pager__panel--more" tabIndex={-1}>
           {more}
