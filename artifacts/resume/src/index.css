@@ -1061,6 +1061,10 @@ html.dark .project-thumb img {
   transition: transform 160ms ease, background 160ms ease;
 }
 
+.btn-write--mobile {
+  display: none;
+}
+
 .btn-write:hover {
   transform: translateY(-1px);
   background: var(--accent-strong);
@@ -1379,6 +1383,14 @@ html.dark .project-thumb img {
   .contact-card {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .btn-write--pc {
+    display: none;
+  }
+
+  .btn-write--mobile {
+    display: inline-flex;
   }
 }
 

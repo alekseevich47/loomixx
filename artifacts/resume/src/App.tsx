@@ -607,8 +607,11 @@ export default function App() {
                   <p className="contact-card-sub">Буду ждать Вашего отклика</p>
                 </div>
               </div>
-              <a className="btn-write" href={TELEGRAM} target="_blank" rel="noreferrer">
+              <a className="btn-write btn-write--pc" href={TELEGRAM} target="_blank" rel="noreferrer">
                 Написать <ArrowRight size={15} />
+              </a>
+              <a className="btn-write btn-write--mobile" href={`tel:${PHONE_TEL}`}>
+                Позвонить <Phone size={15} />
               </a>
             </div>
             <p className="footer-legal">

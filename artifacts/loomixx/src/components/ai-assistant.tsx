@@ -14,6 +14,8 @@ import { aiChat } from '@workspace/api-client-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useLocation } from 'wouter';
+import { AiWidgets } from '@/components/ai-widgets';
+import { parseAiAnswer } from '@/lib/ai-widgets';
 
 export const AI_PLACEHOLDERS = [
   'Здравствуйте, я Ваш AI-ассистент - Люмик.',
@@ -62,8 +64,8 @@ function shuffleLoadingOrder(): number[] {
 const SUGGESTIONS_HOME = [
   'Сколько стоит сайт?',
   'Какие сроки?',
-  'Какие услуги есть?',
-  'Как проходит работа?',
+  'Какие проекты в портфолио?',
+  'Хочу, чтобы перезвонили',
   'Нужен MVP — с чего начать?',
 ] as const;
 
@@ -77,7 +79,7 @@ const SUGGESTIONS_BY_PATH: Record<string, readonly string[]> = {
     'Сколько стоят услуги?',
   ],
   '/projects': [
-    'Это клиентские кейсы или концепты?',
+    'Какие проекты уже в портфолио?',
     'Можете сделать похожий проект?',
     'В каких нишах работаете?',
     'Сколько длится типовой проект?',
@@ -91,7 +93,7 @@ const SUGGESTIONS_BY_PATH: Record<string, readonly string[]> = {
     'С чего начать сотрудничество?',
   ],
   '/contact': [
-    'Что написать в первом сообщении?',
+    'Хочу, чтобы перезвонили',
     'Как быстро отвечаете?',
     'Можно связаться в Telegram?',
     'Нужен бриф перед стартом?',
@@ -156,35 +158,99 @@ function writeAiHistory(messages: AiMessage[]) {
   }
 }
 
+const CALLBACK_FORM_WIDGET = JSON.stringify([
+  {
+    type: 'form',
+    intent: 'callback',
+    title: 'Оставьте контакты — Николай свяжется с вами',
+    fields: [
+      { id: 'name', label: 'Имя', kind: 'text', placeholder: 'Как к вам обращаться' },
+      { id: 'phone', label: 'Телефон', kind: 'tel', placeholder: '+7 …' },
+    ],
+    submitLabel: 'Отправить заявку',
+  },
+]);
+
 /** Локальный fallback, если API недоступен. */
-export function buildAiFallbackReply(_question?: string): string {
+export function buildAiFallbackReply(question?: string): string {
+  const q = (question || '').toLowerCase();
+  if (/перезвон|связ|заявк|контакт|позвон|напишите мне|оставьте заявку/.test(q)) {
+    return (
+      `Конечно! Оставьте имя и телефон — заявка уйдёт моему боссу Николаю на почту.\n\n` +
+      `\`\`\`loomixx-ui\n${CALLBACK_FORM_WIDGET}\n\`\`\``
+    );
+  }
   return (
     `Пока я не могу ответить на этот вопрос подробно. ` +
     `Напишите моему боссу в Telegram ${AI_CONTACT.telegram} или на почту ${AI_CONTACT.email} — подскажем по услугам, срокам и формату.`
   );
 }
 
+/** LLM часто рвёт markdown-ссылку переносом: `[текст]\n(url)` → `[текст](url)`. */
+function normalizeAiMarkdown(text: string): string {
+  return text.replace(/\]\s*\n\s*\(/g, '](');
+}
+
+function renderInlineMarkdown(text: string, keyPrefix: string): ReactNode[] {
+  const pattern =
+    /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*]+)\*\*|(@alekseevich47|loomixx\.dev@yandex\.ru)/g;
+  const nodes: ReactNode[] = [];
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let i = 0;
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > last) {
+      nodes.push(<span key={`${keyPrefix}-t${i++}`}>{text.slice(last, match.index)}</span>);
+    }
+
+    if (match[1] && match[2]) {
+      nodes.push(
+        <a key={`${keyPrefix}-a${i++}`} href={match[2]} target="_blank" rel="noreferrer">
+          {match[1]}
+        </a>,
+      );
+    } else if (match[3]) {
+      nodes.push(<strong key={`${keyPrefix}-b${i++}`}>{match[3]}</strong>);
+    } else if (match[4] === AI_CONTACT.telegram) {
+      nodes.push(
+        <a key={`${keyPrefix}-tg${i++}`} href={AI_CONTACT.telegramUrl} target="_blank" rel="noreferrer">
+          {AI_CONTACT.telegram}
+        </a>,
+      );
+    } else if (match[4] === AI_CONTACT.email) {
+      nodes.push(
+        <a key={`${keyPrefix}-em${i++}`} href={AI_CONTACT.emailUrl}>
+          {AI_CONTACT.email}
+        </a>,
+      );
+    }
+
+    last = match.index + match[0].length;
+  }
+
+  if (last < text.length) {
+    nodes.push(<span key={`${keyPrefix}-t${i++}`}>{text.slice(last)}</span>);
+  }
+
+  return nodes;
+}
+
 function AiReplyText({ text }: { text: string }) {
-  const parts = text.split(/(@alekseevich47|loomixx\.dev@yandex\.ru)/g);
+  const normalized = normalizeAiMarkdown(text);
+  return <>{renderInlineMarkdown(normalized, 'ai')}</>;
+}
+
+function AiAssistantMessage({ id, text }: { id: string; text: string }) {
+  const { text: body, widgets } = parseAiAnswer(text);
   return (
     <>
-      {parts.map((part, index) => {
-        if (part === AI_CONTACT.telegram) {
-          return (
-            <a key={index} href={AI_CONTACT.telegramUrl} target="_blank" rel="noreferrer">
-              {part}
-            </a>
-          );
-        }
-        if (part === AI_CONTACT.email) {
-          return (
-            <a key={index} href={AI_CONTACT.emailUrl}>
-              {part}
-            </a>
-          );
-        }
-        return <span key={index}>{part}</span>;
-      })}
+      {body ? (
+        <div className="ai-msg-body">
+          <AiReplyText text={body} />
+        </div>
+      ) : null}
+      <AiWidgets widgets={widgets} messageId={id} />
     </>
   );
 }
@@ -519,6 +585,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
   const [busy, setBusy] = useState(false);
   const [bubbling, setBubbling] = useState(false);
   const editableRef = useRef<HTMLDivElement>(null);
+  const placeholderRef = useRef<HTMLSpanElement>(null);
   const threadEndRef = useRef<HTMLDivElement>(null);
   const {
     viewportRef: inputScrollRef,
@@ -532,9 +599,16 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
   const threadSyncKey = `${messages.length}:${busy ? loadingPhrase : messages.at(-1)?.id ?? ''}`;
 
   useLayoutEffect(() => {
-    autosizeEditable(editableRef.current);
+    const el = editableRef.current;
+    if (!el) return;
+    if (showPlaceholder && placeholderRef.current) {
+      const ph = placeholderRef.current.offsetHeight;
+      el.style.height = `${Math.min(Math.max(ph, INPUT_MIN_PX), INPUT_MAX_PX)}px`;
+    } else {
+      autosizeEditable(el);
+    }
     syncInputScroll();
-  }, [value, syncInputScroll]);
+  }, [value, showPlaceholder, placeholder, syncInputScroll]);
 
   useEffect(() => {
     if (!autoFocus) return;
@@ -559,6 +633,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
     requestAnimationFrame(() => {
       autosizeEditable(editableRef.current);
       syncInputScroll();
+      editableRef.current?.focus();
     });
   };
 
@@ -587,6 +662,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
       const assistantMsg: AiMessage = { id: newAiMessageId(), role: 'assistant', text: answer };
       persistMessages([...readAiHistory(), assistantMsg]);
       setBusy(false);
+      requestAnimationFrame(() => editableRef.current?.focus());
     })();
   };
 
@@ -641,9 +717,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
                   aria-live="polite"
                   data-testid="ai-reply"
                 >
-                  <div className="ai-msg-body">
-                    <AiReplyText text={message.text} />
-                  </div>
+                  <AiAssistantMessage id={message.id} text={message.text} />
                 </div>
               ),
             )}
@@ -680,7 +754,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
           <div className="ai-input-shell">
             <div className="ai-scroll-host ai-scroll-host--input">
               {showPlaceholder ? (
-                <span className="ai-placeholder" aria-hidden="true">
+                <span ref={placeholderRef} className="ai-placeholder" aria-hidden="true">
                   <span className="ai-placeholder-text">{placeholder}</span>
                   <span className="ai-caret" />
                 </span>
@@ -688,7 +762,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
               <div
                 ref={mergeRefs(editableRef, inputScrollRef as Ref<HTMLDivElement>)}
                 className="ai-input ai-scroll-viewport"
-                contentEditable={!busy}
+                contentEditable
                 role="textbox"
                 aria-multiline="true"
                 aria-label="Вопрос ассистенту Люмик"
@@ -724,6 +798,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
             aria-label="Отправить"
             data-testid="ai-send"
             disabled={busy || !value.trim()}
+            onMouseDown={(event) => event.preventDefault()}
           >
             <BrandMark className="ai-brand-mark--slime" />
           </button>
@@ -747,7 +822,7 @@ function AiHint({ onOpen }: { onOpen: () => void }) {
       <motion.span className="ai-hint__dot ai-hint__dot--1" aria-hidden="true" {...pop(0)} />
       <motion.span className="ai-hint__dot ai-hint__dot--2" aria-hidden="true" {...pop(1)} />
       <motion.button type="button" className="ai-hint__bubble" onClick={onOpen} {...pop(2)}>
-        Могу помочь Вам!<br />Нажми на меня
+        Не нужно искать!<br />Просто спроси меня
       </motion.button>
     </motion.div>
   );

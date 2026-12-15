@@ -52,6 +52,7 @@ router.post("/lead", async (req, res) => {
   const message = field(req.body, "message", 4000);
   const page = field(req.body, "page", 200);
   const consent = field(req.body, "consent", 10);
+  const source = field(req.body, "source", 40);
 
   if (!name || !contact || !message) {
     res.status(400).json({ message: "Заполните имя, контакт и описание задачи.", code: "invalid_body" });
@@ -66,11 +67,13 @@ router.post("/lead", async (req, res) => {
     return;
   }
 
+  const fromLumik = source === "lumik";
   const rows: [string, string][] = [
     ["Имя", name],
     ["Контакт", contact],
     ["Направление", kind || "—"],
     ["Страница", page || "—"],
+    ["Источник", fromLumik ? "Чат Люмика" : "Форма /contact"],
   ];
   const text = `${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${message}`;
   const html = `<table cellpadding="6" style="border-collapse:collapse;font:14px Arial,sans-serif">${rows
@@ -78,7 +81,9 @@ router.post("/lead", async (req, res) => {
     .join("")}</table><p style="font:14px/1.6 Arial,sans-serif;white-space:pre-wrap">${escapeHtml(message)}</p>`;
 
   const result = await sendMail({
-    subject: `Заявка с сайта: ${name}${kind ? ` — ${kind}` : ""}`,
+    subject: fromLumik
+      ? `Люмик: заявка от ${name}${kind ? ` — ${kind}` : ""}`
+      : `Заявка с сайта: ${name}${kind ? ` — ${kind}` : ""}`,
     text,
     html,
     replyTo: EMAIL_RE.test(contact) ? contact : undefined,

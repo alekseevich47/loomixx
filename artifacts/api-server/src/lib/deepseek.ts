@@ -40,7 +40,7 @@ export async function askDeepseek(params: {
       body: JSON.stringify({
         model: getModel(),
         temperature: 0.35,
-        max_tokens: 900,
+        max_tokens: 1200,
         // Flash по умолчанию думает; для сайт-ассистента нужен быстрый ответ
         thinking: { type: "disabled" },
         messages: [

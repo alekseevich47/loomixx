@@ -48,7 +48,6 @@ export function HomeFaq() {
   return (
     <section className="home-faq container-wide" aria-labelledby="home-faq-title">
       <header className="home-faq__head">
-        <div className="eyebrow"><span className="status-dot" />Вопросы и ответы</div>
         <h2 id="home-faq-title">Здесь мы собрали всю информацию, которая Вам может пригодиться.</h2>
         <p className="page-lead">
           Как устроена работа студии Loomixx, сколько стоит и сколько длится разработка сайтов, веб-приложений,

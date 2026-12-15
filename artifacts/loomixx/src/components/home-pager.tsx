@@ -38,11 +38,13 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
       setPage(next);
       busyRef.current = true;
       if (viewportRef.current) viewportRef.current.scrollTop = 0;
-      if (next === 0 && moreRef.current) moreRef.current.scrollTop = 0;
+      // Всегда стартуем второй экран с FAQ-заголовка, даже после «жёсткого» скролла
+      if (moreRef.current) moreRef.current.scrollTop = 0;
       void animate(y, -next * heightRef.current, {
         duration: reduceMotion ? 0.15 : 0.85,
         ease: EASE,
       }).then(() => {
+        if (moreRef.current) moreRef.current.scrollTop = 0;
         busyRef.current = false;
         if (next === 1) moreRef.current?.focus({ preventScroll: true });
       });
@@ -90,7 +92,7 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
     if (!viewport || !moreEl) return;
 
     const isIgnoredTarget = (target: EventTarget | null) =>
-      target instanceof Element && !!target.closest('.ai-dock, .nav-links, input, textarea, select, [contenteditable="true"]');
+      target instanceof Element && !!target.closest('.ai-dock, .nav-links, .mobile-menu, input, textarea, select, [contenteditable="true"]');
 
     let lastWheelAt = 0;
     const onWheel = (event: WheelEvent) => {
@@ -107,9 +109,16 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
         return;
       }
 
+      // Пока идёт анимация перелистывания — не даём колесу угнать FAQ вниз
+      if (busyRef.current) {
+        event.preventDefault();
+        moreEl.scrollTop = 0;
+        return;
+      }
+
       if (event.deltaY < 0 && moreEl.scrollTop <= 0) {
         event.preventDefault();
-        if (newGesture && !busyRef.current) goTo(0);
+        if (newGesture) goTo(0);
         return;
       }
       // Колесо над шапкой или полями — всё равно листаем второй экран.

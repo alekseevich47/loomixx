@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { HeroOrbitScene } from '@/components/hero-orbit-scene';
 import { HeroRotatingPhrase } from '@/components/hero-rotating-phrase';
@@ -9,6 +10,7 @@ import { HomePager } from '@/components/home-pager';
 import { FaqList, HomeFaq } from '@/components/home-faq';
 import { TBankOffers, TBankPaymentBlock } from '@/components/tbank-offers';
 import { CookieBanner } from '@/components/cookie-banner';
+import { AboutSlime } from '@/components/about-slime';
 import { LegalDocPage } from '@/components/legal-doc-page';
 import { LANDINGS, findLanding, type Landing } from '@/landings';
 import { LEGAL, LEGAL_DOCS } from '@/legal';
@@ -236,12 +238,10 @@ export const projects: Project[] = [
     ],
     servicePath: '/services/ai-assistant',
   },
-  { slug: 'northline', title: 'Northline — новые маршруты', type: 'Веб-приложение', year: 'Концепт', color: '#c4d8d2', category: 'Веб-приложения', headline: 'Планируйте путь, а не вкладки', desc: 'Прототип сервиса для планирования небольших путешествий — от первого сохранённого места до собранного маршрута.' },
-  { slug: 'morrow', title: 'Morrow — забота каждый день', type: 'Мобильное приложение', year: 'Концепт', color: '#d3c9eb', category: 'Приложения', headline: 'Небольшие привычки. Большая опора.', desc: 'Мобильный продукт о бережной заботе о себе: дневной ритм, короткие практики и интерфейс без давления.' },
-  { slug: 'sreda', title: 'Среда — вещи с историей', type: 'Интернет-магазин', year: 'Концепт', color: '#e7da9f', category: 'Сайты', headline: 'Предметы, которые остаются', desc: 'Цифровая витрина для коллекции винтажных предметов — с характером каталога и ясностью современного магазина.' },
 ];
 
 const RESUME_URL = 'https://resume.loomixx.ru';
+const TELEGRAM = { handle: '@alekseevich47', url: 'https://t.me/alekseevich47' } as const;
 
 const navItems = [
   { href: '/', text: 'Главная' },
@@ -258,45 +258,169 @@ function ThemeToggle() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     try { localStorage.setItem('loomixx-theme', dark ? 'dark' : 'light'); } catch { /* local storage unavailable */ }
+    window.dispatchEvent(new CustomEvent('loomixx-theme', { detail: dark }));
   }, [dark]);
-  return <button className="theme-toggle" aria-label={dark ? 'Включить светлую тему' : 'Включить тёмную тему'} data-testid="button-theme-toggle" onClick={() => setDark((value) => !value)}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>;
+  useEffect(() => {
+    const onTheme = (event: Event) => {
+      const next = (event as CustomEvent<boolean>).detail;
+      setDark((prev) => (prev === next ? prev : next));
+    };
+    window.addEventListener('loomixx-theme', onTheme);
+    return () => window.removeEventListener('loomixx-theme', onTheme);
+  }, []);
+  return (
+    <button
+      className="theme-toggle"
+      aria-label={dark ? 'Включить светлую тему' : 'Включить тёмную тему'}
+      data-testid="button-theme-toggle"
+      onClick={() => setDark((value) => !value)}
+    >
+      {dark ? <Sun size={17} /> : <Moon size={17} />}
+    </button>
+  );
+}
+
+function isNavActive(location: string, href: string) {
+  return location === href || (href !== '/' && location.startsWith(`${href}/`));
 }
 
 function Header() {
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => setMenuOpen(false), [location]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    const root = document.documentElement;
+    const prevOverflow = root.style.overflow;
+    const prevBodyPad = document.body.style.paddingRight;
+    const gutter = Math.max(0, window.innerWidth - root.clientWidth);
+    root.style.overflow = 'hidden';
+    root.style.setProperty('--menu-gutter', gutter ? `${gutter}px` : '0px');
+    if (gutter) document.body.style.paddingRight = `${gutter}px`;
+    root.classList.add('mobile-menu-open');
+    document.addEventListener('keydown', onKey);
+    return () => {
+      root.style.overflow = prevOverflow;
+      root.style.removeProperty('--menu-gutter');
+      document.body.style.paddingRight = prevBodyPad;
+      root.classList.remove('mobile-menu-open');
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
+  const renderNavLink = (item: (typeof navItems)[number], className: string, testIdPrefix: string) => {
+    const active = !('external' in item && item.external) && isNavActive(location, item.href);
+    const classes = active ? `${className} active` : className;
+    if ('external' in item && item.external) {
+      return (
+        <a
+          key={item.href}
+          href={item.href}
+          className={classes}
+          target="_blank"
+          rel="noreferrer"
+          data-testid={`${testIdPrefix}-resume`}
+          onClick={(event) => {
+            setMenuOpen(false);
+            event.currentTarget.blur();
+          }}
+        >
+          {item.text}
+        </a>
+      );
+    }
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={classes}
+        data-testid={`${testIdPrefix}-${item.href === '/' ? 'home' : item.href.slice(1)}`}
+      >
+        {item.text}
+      </Link>
+    );
+  };
+
   return (
     <header className="topbar">
       <div className="container-wide topbar-inner">
-        <Link href="/" className="brand" data-testid="link-brand"><span className="brand-mark">l</span><span>loomixx</span></Link>
-        <nav className={`nav-links ${menuOpen ? 'open' : ''}`} aria-label="Основная навигация">
-          {navItems.map((item) =>
-            'external' in item && item.external ? (
-              <a
-                key={item.href}
-                href={item.href}
-                className="nav-link"
-                target="_blank"
-                rel="noreferrer"
-                data-testid="link-nav-resume"
-              >
-                {item.text}
-              </a>
-            ) : (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`nav-link ${location === item.href || (item.href !== '/' && location.startsWith(`${item.href}/`)) ? 'active' : ''}`}
-                data-testid={`link-nav-${item.href === '/' ? 'home' : item.href.slice(1)}`}
-              >
-                {item.text}
-              </Link>
-            ),
-          )}
+        <Link href="/" className="brand" data-testid="link-brand">
+          <span className="brand-mark">l</span>
+          <span className="brand-copy">
+            <strong>loomixx</strong>
+            <span>студия разработки</span>
+          </span>
+        </Link>
+        <nav className="nav-links" aria-label="Основная навигация">
+          {navItems.map((item) => renderNavLink(item, 'nav-link', 'link-nav'))}
         </nav>
-        <div className="top-actions"><ThemeToggle /><Link href="/contact" className="nav-cta" data-testid="link-contact-header">Обсудить проект <ArrowUpRight size={15} /></Link><button className="menu-toggle" aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={menuOpen} data-testid="button-mobile-menu" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X size={19} /> : <Menu size={19} />}</button></div>
+        <div className="top-actions">
+          <ThemeToggle />
+          <Link href="/contact" className="nav-cta" data-testid="link-contact-header">Обсудить проект <ArrowUpRight size={15} /></Link>
+          <button
+            className="menu-toggle"
+            aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            data-testid="button-mobile-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X size={19} /> : <Menu size={19} />}
+          </button>
+        </div>
       </div>
+      {menuOpen
+        ? createPortal(
+            <div
+              id="mobile-menu"
+              className="mobile-menu"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Меню"
+              data-testid="mobile-menu"
+            >
+              <div className="mobile-menu__glow" aria-hidden="true" />
+              <div className="mobile-menu__inner">
+                <nav className="mobile-menu__nav" aria-label="Мобильная навигация">
+                  {navItems.map((item, index) => {
+                    const link = renderNavLink(item, 'mobile-menu__link', 'link-mobile-nav');
+                    return (
+                      <div
+                        key={item.href}
+                        className="mobile-menu__item"
+                        style={{ '--i': index } as CSSProperties}
+                      >
+                        {link}
+                      </div>
+                    );
+                  })}
+                </nav>
+                <div className="mobile-menu__actions">
+                  <Link href="/contact" className="mobile-menu__cta" data-testid="link-mobile-contact">
+                    Обсудить проект
+                  </Link>
+                  <a
+                    href={TELEGRAM.url}
+                    className="mobile-menu__tg"
+                    target="_blank"
+                    rel="noreferrer"
+                    data-testid="link-mobile-telegram"
+                    onClick={(event) => {
+                      setMenuOpen(false);
+                      event.currentTarget.blur();
+                    }}
+                  >
+                    Telegram {TELEGRAM.handle}
+                  </a>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </header>
   );
 }
@@ -305,7 +429,10 @@ function Footer() {
   return <footer className="container-wide footer">
     <div className="footer-top">
       <div>
-        <Link href="/" className="brand" data-testid="link-footer-brand"><span className="brand-mark">l</span><span>loomixx</span></Link>
+        <Link href="/" className="brand" data-testid="link-footer-brand">
+          <span className="brand-mark">l</span>
+          <span className="brand-copy"><strong>loomixx</strong></span>
+        </Link>
         <p className="footer-blurb">Небольшая продуктовая студия. Превращаем хорошие идеи в понятные цифровые продукты.</p>
         <p className="footer-legal">
           {LEGAL.fullName}<br />
@@ -400,12 +527,16 @@ function Home() {
       <HomePager
         hero={
           <section className="container-wide hero hero-screen">
-            {/* Слот бывшего eyebrow — сохраняет отступ до «Цифровые вещи» */}
-            <div className="hero-eyebrow-slot" aria-hidden="true" />
-            <div className="hero-grid">
-              <div className="hero-lead reveal"><h1>Цифровые<br />вещи <HeroRotatingPhrase /></h1><p className="hero-copy">От идеи до готового продукта<br />— проектируем и создаём цифровые продукты, которыми действительно удобно пользоваться.</p><Link href="/contact" className="hero-cta" data-testid="link-hero-contact">Расскажите о задаче <ArrowUpRight size={17} /></Link><div className="hero-note">ПОД ВАШУ ЗАДАЧУ · ВНИМАНИЕ К КАЖДОМУ ШАГУ</div></div>
-              <div className="hero-art"><HeroOrbitScene /></div>
+            <div className="hero-top">
+              {/* Слот бывшего eyebrow — сохраняет отступ до «Цифровые вещи» */}
+              <div className="hero-eyebrow-slot" aria-hidden="true" />
+              <div className="hero-lead reveal">
+                <h1>Цифровые<br />вещи <HeroRotatingPhrase /></h1>
+                <p className="hero-copy">От идеи до готового продукта<br />— проектируем и создаём цифровые продукты, которыми действительно удобно пользоваться.</p>
+                <Link href="/contact" className="hero-cta" data-testid="link-hero-contact">Расскажите о задаче <ArrowUpRight size={17} /></Link>
+              </div>
             </div>
+            <div className="hero-art"><HeroOrbitScene /></div>
           </section>
         }
         more={
@@ -426,7 +557,7 @@ function CallToAction() {
 
 function Services() {
   return <main className="container-wide">
-    <section className="page-hero"><Eyebrow>Наши услуги</Eyebrow><h1>Хорошая идея.<br /><em>Цельный продукт.</em></h1><p className="page-lead">Помогаем пройти путь от неясного «а что если?» до работающего цифрового продукта. Выбираем нужный объём, а не продаём лишнее.</p></section>
+    <section className="page-hero"><h1>Хорошая идея.<br /><em>Цельный продукт.</em></h1><p className="page-lead">Помогаем пройти путь от неясного «а что если?» до работающего цифрового продукта. Выбираем нужный объём, а не продаём лишнее.</p></section>
     <div className="service-detail-list">{serviceItems.map((service) => <Link href={service.href} className="service-detail service-detail--link" key={service.number} data-testid={`service-detail-${service.number}`}><div className="service-icon">{service.icon}</div><div><span className="service-number">{service.number} / {service.total}</span><h2>{service.title}</h2><p>{service.text}</p></div><ul className="detail-list">{service.details.map((detail) => <li key={detail}>{detail}</li>)}</ul><ArrowUpRight size={18} /></Link>)}</div>
     <TBankPaymentBlock />
     <div className="value-strip"><div><strong>Начинаем с контекста</strong><span>Не предлагаем готовый шаблон до того, как поняли, для кого и зачем продукт.</span></div><div><strong>Один диалог — вся команда</strong><span>Дизайн и разработка рядом с вами на протяжении всей работы.</span></div><div><strong>Только нужный объём</strong><span>Собираем решение под реальную задачу, а не под красивую смету.</span></div></div><CallToAction />
@@ -437,7 +568,7 @@ function Projects() {
   const [filter, setFilter] = useState('Все');
   const categories = ['Все', 'Сайты', 'Веб-приложения', 'Приложения'];
   const shown = filter === 'Все' ? projects : projects.filter((project) => project.category === filter);
-  return <main className="container-wide"><section className="page-hero"><Eyebrow>Избранные работы</Eyebrow><h1>Идеи обретают<br /><em>форму.</em></h1><p className="page-lead">Здесь — рабочие продукты и продуктовые концепции. Концепты не выдаём за чужие клиентские кейсы: это честные исследования того, каким может быть хороший цифровой опыт.</p></section>
+  return <main className="container-wide"><section className="page-hero"><h1>Идеи обретают<br /><em>форму.</em></h1><p className="page-lead">Здесь — рабочие продукты студии: мини-приложения, сайты и Android-приложения, которые уже помогают людям и бизнесу.</p></section>
     <div className="filters" aria-label="Фильтр проектов">{categories.map((category) => <button key={category} className={`filter-button ${filter === category ? 'active' : ''}`} aria-pressed={filter === category} data-testid={`filter-projects-${category.toLowerCase().replaceAll(' ', '-')}`} onClick={() => setFilter(category)}>{category}</button>)}</div>
     <div className="projects-layout" data-testid="project-grid">{shown.map((project) => <ProjectCard key={project.slug} project={project} />)}</div><CallToAction />
   </main>;
@@ -486,10 +617,10 @@ function ProjectDetail({ slug }: { slug?: string }) {
 }
 
 function About() {
-  return <main><div className="container-wide"><section className="page-hero"><Eyebrow>Кто мы</Eyebrow><h1>Небольшая команда.<br /><em>Большое внимание.</em></h1><p className="page-lead">Loomixx — независимая продуктовая студия для людей, которым важно не просто выпустить сайт или приложение, а сделать нужную вещь.</p></section>
-    <section className="about-top"><div><div className="about-quote">«Хороший продукт не требует инструкции. Он <em>чувствует</em> человека».</div><p className="about-quote-note">Поэтому мы начинаем с вопросов, остаёмся рядом на каждом этапе и не усложняем там, где можно проще.</p></div><div className="about-art"><div className="orbit"><div className="art-core"><span>lxx</span></div></div></div></section>
-    </div><section className="manifesto"><div className="container-wide manifesto-inner"><Eyebrow>Как мы думаем</Eyebrow><div><h2>Технологии — это средство.<br /><em>Человек — причина.</em></h2><p>Мы верим в цифровые продукты, которые уважают время, внимание и интеллект людей. В ясные решения, честные ожидания и работу, за которую не стыдно после запуска.</p></div></div></section>
-    <div className="container-wide"><div className="section-head"><div><Eyebrow>Наши принципы</Eyebrow><h2 className="section-title">Меньше шума.<br />Больше сути.</h2></div><p className="section-intro">Это не обещание идеального процесса. Это ориентиры, к которым мы возвращаемся в каждом проекте.</p></div><div className="value-strip" style={{ marginTop: 0 }}><div><strong>Ясность — это забота</strong><span>Сложное объясняем простым языком. Показываем промежуточный результат и обозначаем следующий шаг.</span></div><div><strong>Качество в деталях</strong><span>Продумываем состояния, тексты и маленькие переходы — потому что именно из них складывается опыт.</span></div><div><strong>Работаем вместе</strong><span>Вы знаете контекст лучше нас. Мы приносим опыт и задаём вопросы, а не прячемся за процессом.</span></div></div><CallToAction /></div></main>;
+  return <main><div className="container-wide"><section className="page-hero"><h1>Небольшая команда.<br /><em>Большое внимание.</em></h1><p className="page-lead">Loomixx — независимая продуктовая студия для людей, которым важно не просто выпустить сайт или приложение, а сделать нужную вещь.</p></section>
+    <section className="about-top"><div><div className="about-quote">«Хороший продукт не требует инструкции. Он <em>чувствует</em> человека».</div><p className="about-quote-note">Поэтому мы начинаем с вопросов, остаёмся рядом на каждом этапе и не усложняем там, где можно проще.</p></div><div className="about-art"><AboutSlime /></div></section>
+    </div><section className="manifesto"><div className="container-wide manifesto-inner"><div><h2>Технологии — это средство.<br /><em>Человек — причина.</em></h2><p>Мы верим в цифровые продукты, которые уважают время, внимание и интеллект людей. В ясные решения, честные ожидания и работу, за которую не стыдно после запуска.</p></div></div></section>
+    <div className="container-wide"><div className="section-head"><div><h2 className="section-title">Меньше шума.<br />Больше сути.</h2></div><p className="section-intro">Это не обещание идеального процесса. Это ориентиры, к которым мы возвращаемся в каждом проекте.</p></div><div className="value-strip" style={{ marginTop: 0 }}><div><strong>Ясность — это забота</strong><span>Сложное объясняем простым языком. Показываем промежуточный результат и обозначаем следующий шаг.</span></div><div><strong>Качество в деталях</strong><span>Продумываем состояния, тексты и маленькие переходы — потому что именно из них складывается опыт.</span></div><div><strong>Работаем вместе</strong><span>Вы знаете контекст лучше нас. Мы приносим опыт и задаём вопросы, а не прячемся за процессом.</span></div></div><CallToAction /></div></main>;
 }
 
 const LEAD_EMAIL = 'loomixx.dev@yandex.ru';
