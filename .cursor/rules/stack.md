@@ -8,7 +8,7 @@ alwaysApply: true
 ## Product
 
 Loomixx — публичный сайт продуктовой студии: лендинг, услуги, портфолио (рабочие продукты + концепты), «О студии», контакт.
-Язык UI — **русский**. Позиционирование: под задачу клиента, сайты / веб-приложения / мини-приложения (мессенджеры).
+Язык UI — **русский**. Позиционирование: под задачу клиента, сайты / веб-приложения / мини-приложения (мессенджеры) / Android / AI / сопровождение.
 
 Это **не** Beauty+ mini-app/CRM. Beauty+ описан отдельно в `stack_app.md` и живёт в другом контуре/репо-плане.
 
@@ -42,10 +42,17 @@ Loomixx — публичный сайт продуктовой студии: л�
 | ---- | ---- |
 | `/` | Главная |
 | `/services` | Услуги |
+| `/services/sajt` | Посадочная: сайты и лендинги |
+| `/services/mini-app` | Посадочная: мини-приложения Telegram и MAX |
+| `/services/android` | Посадочная: Android |
+| `/services/veb-prilozheniya` | Посадочная: веб-приложения и CRM |
+| `/services/ai-assistant` | Посадочная: AI-ассистенты и чат-боты |
+| `/services/soprovozhdenie` | Посадочная: сопровождение (поддержка серверов + SEO) |
+| `/kemerovo` | Посадочная: разработка в Кемерово |
 | `/projects` | Список проектов (+ фильтр категорий) |
 | `/projects/:slug` | Карточка проекта (кейс / концепт) |
 | `/about` | Студия |
-| `/contact` | Контакт (демо-форма) |
+| `/contact` | Контакт (форма заявки на почту студии) |
 | меню «Резюме» | внешняя ссылка → `https://resume.loomixx.ru` (отдельный SPA `@workspace/resume`) |
 | `*` | 404 |
 
@@ -74,7 +81,7 @@ Loomixx — публичный сайт продуктовой студии: л�
 - Сервер: `artifacts/api-server/src/routes/ai.ts` + `src/ai/{system-prompt,knowledge}.ts` + `src/lib/{deepseek,rate-limit}.ts`.
 - Ключ **только на сервере**: `DEEPSEEK_API_KEY` (опц. `DEEPSEEK_MODEL`, default `deepseek-flash` / V4.1-Flash; `thinking: disabled` для быстрых ответов). Без ключа API отвечает fallback-текстом, фронт не падает.
 - Тон: «босс» = Николай (владелец/разработчик Loomixx); посетителя на «вы», не называть боссом; при нехватке данных — «напишите моему боссу» + контакты (`src/ai/system-prompt.ts` + knowledge).
-- Клиент: `aiChat` из `@workspace/api-client-react` в `AiPanel` (`ai-assistant.tsx`); при сетевой/5xx ошибке — локальный fallback с контактами.
+- Клиент: `aiChat` из `@workspace/api-client-react` в `AiPanel` (`ai-assistant.tsx`); при сетевой/5xx ошибке или `source: fallback` — локальный fallback. Для «Не знаю, что выбрать. Помоги!» fallback показывает brief-форму и по ответам даёт заключение.
 - Dev proxy: Vite `server.proxy["/api"]` → `API_PROXY_TARGET` (default `http://127.0.0.1:3001`). См. корневой `.env.example`.
 
 ## Stack
@@ -179,6 +186,8 @@ Loomixx — публичный сайт продуктовой студии: л�
   - для AI: `contenteditable` + `.ai-msg-body` — DOM Range; brush поверх оверлея.
 - Тесты/e2e-хуки: стабильные `data-testid` на ключевых ссылках и форме (`link-brand`, `form-contact`, …).
 - Контент портфолио сейчас **захардкожен** в `App.tsx` (`projects: Project[]`, `serviceItems`) — при росте вынести в модуль данных / API, не размазывать по компонентам.
+- Страница `/services`: шапка `.page-hero--split` — заголовок «Хорошая идея. / Цельный продукт.» и лид на одном уровне, разделены вертикальной линией `.page-hero__rule` (на ≤850px линия горизонтальная). Сетка `.service-offer-grid` — 6 карточек `.service-offer-card` (2 колонки desktop, 1 колонка ≤850px): иллюстрация слева, название, короткий текст, цена/срок, круглая стрелка. Фон карточек **без заливки**: прозрачная карточка + градиентные круги `.service-offer-card::before/::after`. Карточки ведут на посадочные `/services/*`. Ассеты: `public/assets/services/{sites,mini-app,android,crm,ai,support}.webp`. 6-я карточка — **Сопровождение**: один бейдж цены `от 5 000 ₽` (`PRICES.seo`); поддержка серверов и SEO — содержание услуги, не отдельные бейджи на карточке. Не возвращать список `.service-detail` на `/services`. Блок оплаты Т-Банка (`TBankPaymentBlock`) на странице услуг сохраняется ниже сетки.
+- Посадочная `/services/sajt` — отдельный layout `SajtLanding` (`src/components/sajt-landing.tsx`): hero с ноутбуком и бейджем «Рост конверсии» (счётчик 0→247, лёгкое покачивание); **без** полосы из 4 фич под hero. Карточки типов сайта раскрываются стрелкой **вниз** у заголовка (анимация height/scale). Блок Люмика вместо «выбрать тариф»: кнопка шлёт `Не знаю, что выбрать. Помоги!` через `askLumik` (`loomixx:ai-ask`). Опрос — виджет `form` с `intent: brief`, полями и `checkboxes`; ответы уходят обратно в чат, не на `/api/lead`. Стикеры Т-Банка только в блоке «Уникальная возможность» (`TBankPaymentBlock`). Ассеты: `public/assets/sajt/*.webp`. Остальные посадочные пока на общем `LandingPage`.
 - Тип `Project` в `App.tsx`: базовые поля карточки (`slug`, `title`, `type`, `year`, `color`, `category`, `headline`, `desc`) + опциональные поля кейса (`format`, `status`, `focus`, `about[]`, `approach`, `coverImage`, `gallery[]`). В `ProjectDetail` для отсутствующих полей — дефолты концепта (`Самостоятельная концепция` и т.д.).
 - Карточка списка: `title` + `type` (подпись); обложка meta = `type` · `year` (CSS `uppercase` → теги вроде «ВЕБ-ПРИЛОЖЕНИЕ · МЕССЕНДЖЕР»); при `coverImage` — фото-обложка (`.project-cover--photo`), иначе mock-device + `headline`.
 - **Первый проект** `slug: tennis` — «Теннисная секция — ритм школы»: **рабочий продукт** (не концепт). Категория фильтра `Веб-приложения`; format `Веб-приложение · MAX / Telegram`; status `Рабочий продукт`. Остальные позиции — концепты.
@@ -192,7 +201,7 @@ Loomixx — публичный сайт продуктовой студии: л�
 - Aside tennis: `DemoWaveButton` (`src/components/demo-wave-button.tsx`) — «Открыть демоверсию», градиент на `#238ad1`/`#016bb5`; hover: ripple-кольца у курсора + SVG `feDisplacementMap` искажает текст; leave — плавный fade; click пока no-op. Классы `.demo-wave-btn*`.
 - Хедер кейса tennis: `descContent` с инлайн-брендами `BrandInline` (лого `public/assets/max_logo.webp` с прозрачным фоном, `telegram_logo.webp` + bold gradient: MAX cyan→blue→violet, Telegram `#37AEE2`→`#1E96C8`). Не ставить `background:#000` на `.brand-inline--max` — исходный PNG чёрный, WebP уже с alpha. У `.brand-inline__name` `line-height` > 1 и padding снизу — иначе descenders (`g`) клипаются `background-clip:text`. Plain `desc` — текстовый fallback.
 - Синхрон с AI: `artifacts/api-server/src/ai/knowledge.ts` § Портфолио — tennis как рабочий продукт; концепты не выдавать за клиентские кейсы.
-- `serviceItems` 03: **Мини-приложения** (не нативные iOS/Android) — заказы/записи/каталоги/ЛК в мессенджере; details: сценарии взаимодействия, дизайн мини-приложения, интеграции с CRM и сервисами.
+- `serviceItems` на `/services`: 01 сайты, 02 мини-приложения Telegram/MAX, 03 Android (RuStore или отдельный APK, не Google Play), 04 веб-приложения и CRM, 05 AI-ассистенты, 06 сопровождение. Цены «от» брать из `PRICES` в `landings.ts`.
 
 ## Security
 

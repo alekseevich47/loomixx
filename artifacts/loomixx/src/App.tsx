@@ -12,11 +12,11 @@ import { TBankOffers, TBankPaymentBlock } from '@/components/tbank-offers';
 import { CookieBanner } from '@/components/cookie-banner';
 import { AboutSlime } from '@/components/about-slime';
 import { LegalDocPage } from '@/components/legal-doc-page';
-import { LANDINGS, findLanding, type Landing } from '@/landings';
+import { LANDINGS, PRICES, findLanding, type Landing } from '@/landings';
+import { SajtLanding } from '@/components/sajt-landing';
 import { LEGAL, LEGAL_DOCS } from '@/legal';
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, Blocks, Menu, MessagesSquare, Moon, Palette,
-  Smartphone, Sparkles, Sun, X,
+  ArrowLeft, ArrowRight, ArrowUpRight, Clock, Menu, Moon, Sun, X,
 } from 'lucide-react';
 import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import { useViewTransitionLocation } from '@/hooks/use-view-transition-location';
@@ -514,12 +514,98 @@ function ProjectCard({ project }: { project: Project }) {
 }
 
 const serviceItems = [
-  { icon: <Palette size={20} />, title: 'Сайты и лендинги', href: '/services/sajt', text: 'Продуманный образ и быстрый сайт, который помогает рассказать о продукте и принять решение. Лендинг — от 15 000 ₽, срок 1–2 недели.', details: ['Исследование и структура', 'Уникальный дизайн', 'Адаптив и SEO-основа'] },
-  { icon: <MessagesSquare size={20} />, title: 'Мини-приложения для Telegram и MAX', href: '/services/mini-app', text: 'Заказы, записи, каталоги, абонементы и личные кабинеты прямо в мессенджере. От 40 000 ₽, срок — 2–4 недели.', details: ['Сценарии взаимодействия', 'Дизайн мини-приложения', 'Интеграции с CRM и оплатой'] },
-  { icon: <Smartphone size={20} />, title: 'Приложения для Android', href: '/services/android', text: 'Нативные приложения на Kotlin с публикацией в RuStore и Google Play. От 50 000 ₽, срок — 2–4 недели.', details: ['Сценарии и дизайн', 'Офлайн-режим и уведомления', 'Публикация в магазинах'] },
-  { icon: <Blocks size={20} />, title: 'Веб-приложения и CRM', href: '/services/veb-prilozheniya', text: 'CRM, личные кабинеты, онлайн-запись и внутренние сервисы под ваши процессы. От 50 000 ₽.', details: ['Прототипирование', 'Интерфейсы и роли', 'Интеграции и внедрение'] },
-  { icon: <Sparkles size={20} />, title: 'AI-ассистенты и чат-боты', href: '/services/ai-assistant', text: 'Ассистент на нейросети отвечает клиентам 24/7 по вашей базе знаний. Бот — от 25 000 ₽, AI — от 35 000 ₽.', details: ['База знаний', 'Настройка ответов', 'Интеграция с сайтом и CRM'] },
+  {
+    title: 'Сайты и лендинги',
+    href: '/services/sajt',
+    text: 'Продуманный сайт, который помогает рассказать о продукте и принять решение.',
+    image: 'assets/services/sites.webp',
+    imageAlt: 'Ноутбук с макетом сайта',
+    imageW: 567,
+    imageH: 377,
+    price: PRICES.landing,
+    term: '1–2 недели',
+  },
+  {
+    title: 'Мини-приложения для Telegram и MAX',
+    href: '/services/mini-app',
+    text: 'Заказы, запись, каталоги и личные кабинеты прямо в мессенджере.',
+    image: 'assets/services/mini-app.webp',
+    imageAlt: 'Смартфон с иконками MAX, Telegram и VK',
+    imageW: 320,
+    imageH: 492,
+    price: PRICES.miniApp,
+    term: '2–4 недели',
+  },
+  {
+    title: 'Приложения для Android',
+    href: '/services/android',
+    text: 'Нативные приложения на Kotlin: RuStore или отдельный APK.',
+    image: 'assets/services/android.webp',
+    imageAlt: 'Смартфон с приложением Android',
+    imageW: 331,
+    imageH: 502,
+    price: PRICES.android,
+    term: '2–4 недели',
+  },
+  {
+    title: 'Веб-приложения и CRM',
+    href: '/services/veb-prilozheniya',
+    text: 'CRM, личные кабинеты, сервисы под ваши процессы.',
+    image: 'assets/services/crm.webp',
+    imageAlt: 'Ноутбук с интерфейсом CRM',
+    imageW: 563,
+    imageH: 381,
+    price: PRICES.crm,
+    term: '2–4 недели',
+  },
+  {
+    title: 'AI-ассистенты и чат-боты',
+    href: '/services/ai-assistant',
+    text: 'Ассистенты на нейросетях для бизнеса и клиентов.',
+    image: 'assets/services/ai.webp',
+    imageAlt: 'Робот-ассистент с сообщением в чате',
+    imageW: 464,
+    imageH: 461,
+    price: PRICES.bot,
+    term: 'от 1 недели',
+  },
+  {
+    title: 'Сопровождение',
+    href: '/services/soprovozhdenie',
+    text: 'Поддержка серверов после запуска и SEO-продвижение продукта.',
+    image: 'assets/services/support.webp',
+    imageAlt: 'Серверы, ноутбук, щит и SEO-графики',
+    imageW: 521,
+    imageH: 310,
+    price: PRICES.seo,
+  },
 ].map((item, index, list) => ({ ...item, number: String(index + 1).padStart(2, '0'), total: String(list.length).padStart(2, '0') }));
+
+function ServiceOfferCard({ service }: { service: (typeof serviceItems)[number] }) {
+  return (
+    <Link href={service.href} className="service-offer-card" data-testid={`service-detail-${service.number}`}>
+      <div className="service-offer-card__art">
+        <img
+          src={`${ASSET_BASE}${service.image}`}
+          alt={service.imageAlt}
+          width={service.imageW}
+          height={service.imageH}
+          loading={Number(service.number) <= 2 ? 'eager' : 'lazy'}
+          decoding="async"
+        />
+      </div>
+      <div className="service-offer-card__body">
+        <h2>{service.title}</h2>
+        <p>{service.text}</p>
+        <div className="service-offer-card__meta">
+          <span className="service-offer-card__price"><Clock size={13} aria-hidden="true" /> {service.price}</span>
+          {'term' in service && service.term ? <span className="service-offer-card__term">{service.term}</span> : null}
+        </div>
+      </div>
+      <span className="service-offer-card__go" aria-hidden="true"><ArrowRight size={16} /></span>
+    </Link>
+  );
+}
 
 function Home() {
   return (
@@ -557,8 +643,12 @@ function CallToAction() {
 
 function Services() {
   return <main className="container-wide">
-    <section className="page-hero"><h1>Хорошая идея.<br /><em>Цельный продукт.</em></h1><p className="page-lead">Помогаем пройти путь от неясного «а что если?» до работающего цифрового продукта. Выбираем нужный объём, а не продаём лишнее.</p></section>
-    <div className="service-detail-list">{serviceItems.map((service) => <Link href={service.href} className="service-detail service-detail--link" key={service.number} data-testid={`service-detail-${service.number}`}><div className="service-icon">{service.icon}</div><div><span className="service-number">{service.number} / {service.total}</span><h2>{service.title}</h2><p>{service.text}</p></div><ul className="detail-list">{service.details.map((detail) => <li key={detail}>{detail}</li>)}</ul><ArrowUpRight size={18} /></Link>)}</div>
+    <section className="page-hero page-hero--split">
+      <h1>Хорошая идея.<br /><em>Цельный продукт.</em></h1>
+      <span className="page-hero__rule" aria-hidden="true" />
+      <p className="page-lead">Помогаем пройти путь от неясного «а что если?» до работающего цифрового продукта. Выбираем нужный объём, а не продаём лишнее.</p>
+    </section>
+    <div className="service-offer-grid">{serviceItems.map((service) => <ServiceOfferCard key={service.number} service={service} />)}</div>
     <TBankPaymentBlock />
     <div className="value-strip"><div><strong>Начинаем с контекста</strong><span>Не предлагаем готовый шаблон до того, как поняли, для кого и зачем продукт.</span></div><div><strong>Один диалог — вся команда</strong><span>Дизайн и разработка рядом с вами на протяжении всей работы.</span></div><div><strong>Только нужный объём</strong><span>Собираем решение под реальную задачу, а не под красивую смету.</span></div></div><CallToAction />
   </main>;
@@ -683,6 +773,27 @@ function LandingPage({ landing }: { landing: Landing }) {
   const related = landing.related
     .map((path) => findLanding(path))
     .filter((item): item is Landing => Boolean(item));
+  if (landing.path === '/services/sajt') {
+    return (
+      <SajtLanding
+        landing={landing}
+        casesSlot={cases.length ? (
+          <section className="landing-section">
+            <h2 className="section-title">{cases.length > 1 ? 'Примеры работ' : 'Пример работы'}</h2>
+            <div className="projects-layout landing-cases">{cases.map((project) => <ProjectCard key={project.slug} project={project} />)}</div>
+          </section>
+        ) : null}
+        relatedSlot={related.length ? (
+          <section className="landing-section">
+            <h2 className="section-title">Другие услуги</h2>
+            <div className="landing-related">
+              {related.map((item) => <Link key={item.path} href={item.path} className="landing-related__link">{item.name} <ArrowUpRight size={15} /></Link>)}
+            </div>
+          </section>
+        ) : null}
+      />
+    );
+  }
   return (
     <main className="container-wide landing">
       <section className="page-hero">

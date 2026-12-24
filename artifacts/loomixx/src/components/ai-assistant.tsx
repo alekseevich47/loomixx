@@ -16,6 +16,7 @@ import { ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { AiWidgets } from '@/components/ai-widgets';
 import { parseAiAnswer } from '@/lib/ai-widgets';
+import { AI_ASK_EVENT, AI_BRIEF_EVENT } from '@/lib/ai-bridge';
 
 export const AI_PLACEHOLDERS = [
   'Здравствуйте, я Ваш AI-ассистент - Люмик.',
@@ -159,6 +160,21 @@ function writeAiHistory(messages: AiMessage[]) {
   }
 }
 
+const BRIEF_FORM_WIDGET = JSON.stringify([
+  {
+    type: 'form',
+    intent: 'brief',
+    title: 'Пара уточнений',
+    fields: [
+      { id: 'budget', label: 'Бюджет', kind: 'select', options: ['до 30 000 ₽', '30–70 000 ₽', 'от 70 000 ₽', 'пока не знаю'] },
+      { id: 'goal', label: 'Для чего продукт', kind: 'text', placeholder: 'Заявки, продажи, имидж…' },
+      { id: 'wishes', label: 'Пожелания', kind: 'textarea', required: false },
+      { id: 'need', label: 'Что нужно', kind: 'checkboxes', options: ['Лендинг', 'Магазин', 'Корпоративный сайт', 'Веб-приложение', 'Пока не уверен'] },
+    ],
+    submitLabel: 'Отправить ответы',
+  },
+]);
+
 const CALLBACK_FORM_WIDGET = JSON.stringify([
   {
     type: 'form',
@@ -173,8 +189,42 @@ const CALLBACK_FORM_WIDGET = JSON.stringify([
 ]);
 
 /** Локальный fallback, если API недоступен. */
+function briefConclusion(question: string): string {
+  const text = question.toLowerCase();
+  const wantsHuman = /человек|босс|никола|связ|позвон/.test(text);
+  let format = 'лендинг';
+  let price = 'от 15 000 ₽';
+  if (/магазин|каталог|корзин/.test(text)) {
+    format = 'интернет-магазин';
+    price = 'от 30 000 ₽';
+  } else if (/корпоратив|компан|имидж/.test(text)) {
+    format = 'корпоративный сайт';
+    price = 'от 35 000 ₽';
+  } else if (/веб-приложен|кабинет|crm|сервис/.test(text)) {
+    format = 'веб-приложение';
+    price = 'от 50 000 ₽';
+  } else if (/лендинг|заявк|продаж|акци/.test(text)) {
+    format = 'лендинг';
+    price = 'от 15 000 ₽';
+  }
+  const handoff = wantsHuman
+    ? `\n\nМогу сразу передать задачу Николаю — оставьте контакты.\n\n\`\`\`loomixx-ui\n${CALLBACK_FORM_WIDGET}\n\`\`\``
+    : `\n\nЕсли задача нестандартная, напишите моему боссу в Telegram ${AI_CONTACT.telegram} или оставьте контакты.\n\n\`\`\`loomixx-ui\n${CALLBACK_FORM_WIDGET}\n\`\`\``;
+  return `По вашим ответам ближе всего **${format}**, ориентир ${price}. Точный объём зависит от страниц и функций.${handoff}`;
+}
+
 export function buildAiFallbackReply(question?: string): string {
-  const q = (question || '').toLowerCase();
+  const raw = question || '';
+  const q = raw.toLowerCase();
+  if (raw.includes('Ответы на вопросы Люмика')) {
+    return briefConclusion(raw);
+  }
+  if (/не знаю,?\s*что выбрать|что выбрать|помоги выбрать|какой сайт/.test(q)) {
+    return (
+      `Давайте коротко уточним задачу — так проще выбрать формат.\n\n` +
+      `\`\`\`loomixx-ui\n${BRIEF_FORM_WIDGET}\n\`\`\``
+    );
+  }
   if (/перезвон|связ|заявк|контакт|позвон|напишите мне|оставьте заявку/.test(q)) {
     return (
       `Конечно! Оставьте имя и телефон — заявка уйдёт моему боссу Николаю на почту.\n\n` +
@@ -336,7 +386,7 @@ function useLoadingPhrase(active: boolean) {
   const reduceMotion = useReducedMotion();
   const orderRef = useRef<number[]>([]);
   const cursorRef = useRef(0);
-  const [phrase, setPhrase] = useState(() => AI_LOADING_PHRASES[0]!);
+  const [phrase, setPhrase] = useState<string>(() => AI_LOADING_PHRASES[0]!);
 
   useEffect(() => {
     if (!active) return;
@@ -589,10 +639,12 @@ type AiPanelProps = {
   suggestions: readonly string[];
   path?: string;
   autoFocus?: boolean;
+  seedQuestion?: string | null;
+  onSeedConsumed?: () => void;
   onClose?: () => void;
 };
 
-function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps) {
+function AiPanel({ suggestions, path, autoFocus = false, seedQuestion = null, onSeedConsumed, onClose }: AiPanelProps) {
   const [value, setValue] = useState('');
   const [messages, setMessages] = useState<AiMessage[]>(() => readAiHistory());
   const [busy, setBusy] = useState(false);
@@ -674,6 +726,8 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
     window.setTimeout(() => setBubbling(false), 480);
   };
 
+  const submitRef = useRef<(raw: string) => void>(() => {});
+
   const submit = (raw: string) => {
     const question = raw.trim();
     if (!question || busy) return;
@@ -688,7 +742,7 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
       let answer = buildAiFallbackReply(question);
       try {
         const result = await aiChat({ question, path });
-        answer = result.answer || answer;
+        answer = result.source === 'fallback' ? answer : result.answer || answer;
       } catch {
         /* fallback already set */
       }
@@ -697,6 +751,22 @@ function AiPanel({ suggestions, path, autoFocus = false, onClose }: AiPanelProps
       setBusy(false);
     })();
   };
+  submitRef.current = submit;
+
+  useEffect(() => {
+    if (!seedQuestion || busy) return;
+    submitRef.current(seedQuestion);
+    onSeedConsumed?.();
+  }, [seedQuestion, busy, onSeedConsumed]);
+
+  useEffect(() => {
+    const onBrief = (event: Event) => {
+      const question = (event as CustomEvent<{ question?: string }>).detail?.question;
+      if (typeof question === 'string') submitRef.current(question);
+    };
+    window.addEventListener(AI_BRIEF_EVENT, onBrief);
+    return () => window.removeEventListener(AI_BRIEF_EVENT, onBrief);
+  }, []);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -918,12 +988,25 @@ function AiHint({ onOpen }: { onOpen: () => void }) {
 export function AiDock() {
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
+  const [seedQuestion, setSeedQuestion] = useState<string | null>(null);
   const [nudge, setNudge] = useState(false);
   const [hint, setHint] = useState(false);
   const reduceMotion = useReducedMotion();
   const dockRef = useRef<HTMLDivElement>(null);
   const suggestions = suggestionsForPath(location);
   const isHome = location === '/';
+
+  useEffect(() => {
+    const onAsk = (event: Event) => {
+      const question = (event as CustomEvent<{ question?: string }>).detail?.question;
+      if (typeof question !== 'string' || !question.trim()) return;
+      setHint(false);
+      setSeedQuestion(question.trim().slice(0, 2000));
+      setOpen(true);
+    };
+    window.addEventListener(AI_ASK_EVENT, onAsk);
+    return () => window.removeEventListener(AI_ASK_EVENT, onAsk);
+  }, []);
 
   useEffect(() => {
     setOpen(false);
@@ -1057,7 +1140,14 @@ export function AiDock() {
             transition={{ duration: reduceMotion ? 0 : 0.4, ease: EASE }}
             style={{ transformOrigin: 'bottom center' }}
           >
-            <AiPanel suggestions={suggestions} path={location} autoFocus={false} onClose={() => setOpen(false)} />
+            <AiPanel
+              suggestions={suggestions}
+              path={location}
+              autoFocus={false}
+              seedQuestion={seedQuestion}
+              onSeedConsumed={() => setSeedQuestion(null)}
+              onClose={() => setOpen(false)}
+            />
           </motion.div>
         ) : (
           <motion.button

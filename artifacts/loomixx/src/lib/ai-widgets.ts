@@ -22,7 +22,7 @@ export const AI_ASSET_CATALOG: Record<string, string> = {
 
 export const AI_ASSET_KEYS = Object.keys(AI_ASSET_CATALOG);
 
-export type AiFormFieldKind = 'text' | 'tel' | 'email' | 'textarea' | 'select';
+export type AiFormFieldKind = 'text' | 'tel' | 'email' | 'textarea' | 'select' | 'checkboxes';
 
 export type AiFormField = {
   id: string;
@@ -55,7 +55,7 @@ export type AiWidgetCard = {
 
 export type AiWidgetForm = {
   type: 'form';
-  intent: 'callback' | 'contact';
+  intent: 'callback' | 'contact' | 'brief';
   title?: string;
   fields: AiFormField[];
   submitLabel?: string;
@@ -70,7 +70,7 @@ export type ParsedAiAnswer = {
 
 const FENCE_RE = /```loomixx-ui\s*([\s\S]*?)```/gi;
 
-const FIELD_KINDS = new Set<AiFormFieldKind>(['text', 'tel', 'email', 'textarea', 'select']);
+const FIELD_KINDS = new Set<AiFormFieldKind>(['text', 'tel', 'email', 'textarea', 'select', 'checkboxes']);
 
 function asString(value: unknown, max = 500): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -104,13 +104,15 @@ function sanitizeField(raw: unknown): AiFormField | null {
   };
   const placeholder = asString(row.placeholder, 120);
   if (placeholder) field.placeholder = placeholder;
-  if (kindRaw === 'select' && Array.isArray(row.options)) {
+  if ((kindRaw === 'select' || kindRaw === 'checkboxes') && Array.isArray(row.options)) {
     field.options = row.options
       .filter((item): item is string => typeof item === 'string')
       .map((item) => item.trim().slice(0, 80))
       .filter(Boolean)
       .slice(0, 12);
     if (!field.options.length) return null;
+  } else if (kindRaw === 'select' || kindRaw === 'checkboxes') {
+    return null;
   }
   return field;
 }
@@ -163,9 +165,9 @@ function sanitizeWidget(raw: unknown): AiWidget | null {
 
   if (type === 'form') {
     const intentRaw = asString(row.intent, 20);
-    const intent = intentRaw === 'contact' ? 'contact' : 'callback';
+    const intent = intentRaw === 'contact' || intentRaw === 'brief' ? intentRaw : 'callback';
     const fields = Array.isArray(row.fields)
-      ? row.fields.map(sanitizeField).filter((f): f is AiFormField => Boolean(f)).slice(0, 6)
+      ? row.fields.map(sanitizeField).filter((f): f is AiFormField => Boolean(f)).slice(0, 8)
       : [];
     if (fields.length < 1) return null;
     const widget: AiWidgetForm = { type: 'form', intent, fields };

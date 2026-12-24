@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import { ArrowUpRight } from 'lucide-react';
 import { reachGoal } from '@/lib/metrika';
+import { submitLumikBrief } from '@/lib/ai-bridge';
 import {
   isExternalHref,
   resolveAiAsset,
@@ -123,7 +124,16 @@ function WidgetForm({ widget, formKey }: { widget: AiWidgetForm; formKey: string
     const data = new FormData(form);
     const values: Record<string, string> = {};
     for (const field of widget.fields) {
-      values[field.id] = String(data.get(field.id) ?? '').trim();
+      values[field.id] = field.kind === 'checkboxes'
+        ? data.getAll(field.id).map((item) => String(item).trim()).filter(Boolean).join(', ')
+        : String(data.get(field.id) ?? '').trim();
+    }
+
+    if (widget.intent === 'brief') {
+      const lines = widget.fields.map((field) => `${field.label}: ${values[field.id] || '—'}`);
+      submitLumikBrief(['Ответы на вопросы Люмика:', ...lines].join('\n'));
+      setState({ status: 'sent' });
+      return;
     }
 
     const name =
@@ -190,8 +200,8 @@ function WidgetForm({ widget, formKey }: { widget: AiWidgetForm; formKey: string
   if (state.status === 'sent') {
     return (
       <div className="ai-widget ai-widget-form ai-widget-form--sent" role="status">
-        <strong>Заявка отправлена.</strong>
-        <span>Спасибо! Николай ответит в течение рабочего дня.</span>
+        <strong>{widget.intent === 'brief' ? 'Ответы отправлены.' : 'Заявка отправлена.'}</strong>
+        <span>{widget.intent === 'brief' ? 'Люмик учтёт их в следующем ответе.' : 'Спасибо! Николай ответит в течение рабочего дня.'}</span>
       </div>
     );
   }
@@ -200,7 +210,19 @@ function WidgetForm({ widget, formKey }: { widget: AiWidgetForm; formKey: string
     <form className="ai-widget ai-widget-form" onSubmit={onSubmit} data-testid={`ai-form-${formKey}`}>
       {widget.title ? <p className="ai-widget-form__title">{widget.title}</p> : null}
       <div className="ai-widget-form__fields">
-        {widget.fields.map((field) => (
+        {widget.fields.map((field) => field.kind === 'checkboxes' ? (
+          <fieldset key={field.id} className="ai-widget-field">
+            <legend>{field.label}</legend>
+            <span className="ai-widget-checks">
+              {(field.options ?? []).map((option) => (
+                <label key={option} className="ai-widget-check">
+                  <input type="checkbox" name={field.id} value={option} />
+                  <span>{option}</span>
+                </label>
+              ))}
+            </span>
+          </fieldset>
+        ) : (
           <label key={field.id} className="ai-widget-field" htmlFor={`${formKey}-${field.id}`}>
             <span>{field.label}</span>
             {field.kind === 'textarea' ? (
@@ -243,16 +265,20 @@ function WidgetForm({ widget, formKey }: { widget: AiWidgetForm; formKey: string
           </label>
         ))}
       </div>
-      <label className="ai-widget-consent">
-        <input type="checkbox" name="consent" value="yes" required />
-        <span>
-          Соглашаюсь на обработку персональных данных по{' '}
-          <Link href="/privacy">политике</Link> и <Link href="/consent">согласию</Link>
-        </span>
-      </label>
-      <input className="ai-widget-trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+      {widget.intent === 'brief' ? null : (
+        <>
+          <label className="ai-widget-consent">
+            <input type="checkbox" name="consent" value="yes" required />
+            <span>
+              Соглашаюсь на обработку персональных данных по{' '}
+              <Link href="/privacy">политике</Link> и <Link href="/consent">согласию</Link>
+            </span>
+          </label>
+          <input className="ai-widget-trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+        </>
+      )}
       <button type="submit" className="ai-widget-submit" disabled={state.status === 'sending'}>
-        {state.status === 'sending' ? 'Отправляем…' : widget.submitLabel || 'Отправить заявку'}
+        {state.status === 'sending' ? 'Отправляем…' : widget.submitLabel || (widget.intent === 'brief' ? 'Отправить ответы' : 'Отправить заявку')}
       </button>
       {state.status === 'error' ? (
         <p className="ai-widget-form__error" role="alert">
