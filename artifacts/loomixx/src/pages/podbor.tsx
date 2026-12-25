@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import { aiPodbor } from '@workspace/api-client-react';
 import {
@@ -283,16 +283,6 @@ export function PodborPage() {
   return (
     <main className={`podbor-page${showDockPad ? ' podbor-page--dock' : ''}`} data-testid="page-podbor">
       <div className="podbor-frame">
-        <header className="podbor-top">
-          <Link href="/" className="podbor-brand" data-testid="link-podbor-brand">
-            <span className="brand-mark">l</span>
-            <strong>loomixx</strong>
-          </Link>
-          <button type="button" className="podbor-close" onClick={close} aria-label="Закрыть подбор" data-testid="button-podbor-close">
-            <X size={18} />
-          </button>
-        </header>
-
         <div className="podbor-body">
           <AnimatePresence mode="wait">
             <motion.div
@@ -305,17 +295,26 @@ export function PodborPage() {
             >
               {step === 'intro' ? (
                 <section className="podbor-intro">
-                  <div className="podbor-orbs" aria-hidden="true" />
-                  <h1>Помогаем выбрать IT-решение для вашего бизнеса</h1>
-                  <p>
-                    Ответьте на несколько вопросов — и мы подберём оптимальный вариант или обсудите задачу с умным помощником Люмиком.
-                  </p>
+                  <div className="podbor-orbs" aria-hidden="true">
+                    <span className="podbor-orbs__orb podbor-orbs__orb--a" />
+                    <span className="podbor-orbs__orb podbor-orbs__orb--b" />
+                    <span className="podbor-orbs__orb podbor-orbs__orb--c" />
+                    <span className="podbor-orbs__line podbor-orbs__line--a" />
+                    <span className="podbor-orbs__line podbor-orbs__line--b" />
+                    <span className="podbor-orbs__line podbor-orbs__line--c" />
+                  </div>
+                  <div className="podbor-intro__copy">
+                    <h1>Помогаем выбрать IT-решение для вашего бизнеса</h1>
+                    <p>
+                      Ответьте на несколько вопросов — и мы подберём оптимальный вариант или обсудите задачу с умным помощником Люмиком.
+                    </p>
+                  </div>
                   <div className="podbor-intro__actions">
                     <button type="button" className="podbor-btn podbor-btn--dark" onClick={() => go('business')} data-testid="button-podbor-start">
                       Начать подбор <ArrowRight size={16} />
                     </button>
                     <button type="button" className="podbor-btn podbor-btn--light" onClick={() => openLumik()} data-testid="button-podbor-ask">
-                      <Sparkles size={16} /> Обсудить с ИИ
+                      <Sparkles size={16} /> Обсудить с Люмиком
                     </button>
                   </div>
                 </section>

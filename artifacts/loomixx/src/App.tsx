@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { HeroOrbitScene } from '@/components/hero-orbit-scene';
@@ -24,7 +24,7 @@ import { LANDINGS, PRICES, findLanding, type Landing } from '@/landings';
 import { SajtLanding } from '@/components/sajt-landing';
 import { LEGAL, LEGAL_DOCS } from '@/legal';
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, Clock, Menu, Moon, Sun, X,
+  ArrowLeft, ArrowRight, ArrowUpRight, Clock, Moon, Sun,
 } from 'lucide-react';
 import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import { useViewTransitionLocation } from '@/hooks/use-view-transition-location';
@@ -307,10 +307,45 @@ function isNavActive(location: string, href: string) {
   return location === href || (href !== '/' && location.startsWith(`${href}/`));
 }
 
+function MenuToggleIcon({ open }: { open: boolean }) {
+  return (
+    <span className={`menu-toggle__icon${open ? ' is-open' : ''}`} aria-hidden="true">
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}
+
 function Header() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+  const isPodbor = location === '/podbor';
   const [menuOpen, setMenuOpen] = useState(false);
+  const [podborCross, setPodborCross] = useState(isPodbor);
+  const toggleOpen = menuOpen || podborCross;
   useEffect(() => setMenuOpen(false), [location]);
+  useLayoutEffect(() => {
+    if (!isPodbor) {
+      setPodborCross(false);
+      return;
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setPodborCross(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setPodborCross(true), 32);
+    return () => window.clearTimeout(timer);
+  }, [isPodbor]);
+  useEffect(() => {
+    if (!isPodbor) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (document.querySelector('[role="dialog"][data-state="open"]')) return;
+      setLocation('/');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isPodbor, setLocation]);
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -384,18 +419,25 @@ function Header() {
           <ThemeToggle />
           <Link href={CONTACT_HREF} className="nav-cta" data-testid="link-contact-header">Обсудить проект <ArrowUpRight size={15} /></Link>
           <button
-            className="menu-toggle"
-            aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
-            aria-expanded={menuOpen}
-            aria-controls="mobile-menu"
-            data-testid="button-mobile-menu"
-            onClick={() => setMenuOpen((open) => !open)}
+            type="button"
+            className={`menu-toggle${isPodbor ? ' menu-toggle--podbor' : ''}`}
+            aria-label={isPodbor ? 'Закрыть подбор' : menuOpen ? 'Закрыть меню' : 'Открыть меню'}
+            aria-expanded={isPodbor ? undefined : menuOpen}
+            aria-controls={isPodbor ? undefined : 'mobile-menu'}
+            data-testid={isPodbor ? 'button-podbor-close' : 'button-mobile-menu'}
+            onClick={() => {
+              if (isPodbor) {
+                setLocation('/');
+                return;
+              }
+              setMenuOpen((open) => !open);
+            }}
           >
-            {menuOpen ? <X size={19} /> : <Menu size={19} />}
+            <MenuToggleIcon open={toggleOpen} />
           </button>
         </div>
       </div>
-      {menuOpen
+      {menuOpen && !isPodbor
         ? createPortal(
             <div
               id="mobile-menu"
@@ -475,7 +517,7 @@ function Footer() {
 function Shell({ children, home = false, podbor = false }: { children: ReactNode; home?: boolean; podbor?: boolean }) {
   return (
     <div className={home ? 'site-shell site-shell--home' : podbor ? 'site-shell site-shell--podbor' : 'site-shell'}>
-      {podbor ? null : <Header />}
+      <Header />
       {children}
       {home || podbor ? null : <Footer />}
       <Suspense fallback={null}><AiDock /></Suspense>
