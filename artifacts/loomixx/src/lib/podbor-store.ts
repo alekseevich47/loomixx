@@ -1,7 +1,7 @@
 import {
+  clipPodborWishes,
   EMPTY_PODBOR_ANSWERS,
   PODBOR_STORE,
-  clipPodborWishes,
   sanitizeSuggestedGoals,
   type PodborAnswers,
   type PodborRecommendation,

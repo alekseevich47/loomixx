@@ -32,6 +32,7 @@ export type PodborBudgetId = (typeof PODBOR_BUDGETS)[number]['id'];
 export const SUGGESTED_GOAL_MAX_LENGTH = 80;
 export const SUGGESTED_GOAL_MAX_COUNT = 6;
 export const PODBOR_WISHES_MAX_LENGTH = 500;
+export const PODBOR_WISHES_MAX = PODBOR_WISHES_MAX_LENGTH;
 
 export type PodborAnswers = {
   businessName: string;
@@ -52,6 +53,7 @@ export type PodborStep =
   | 'goals'
   | 'scale'
   | 'budget'
+  | 'wishes'
   | 'matching'
   | 'results'
   | 'lead';
@@ -77,7 +79,7 @@ export const EMPTY_PODBOR_ANSWERS: PodborAnswers = {
 
 export function clipPodborWishes(value: unknown): string {
   if (typeof value !== 'string') return '';
-  return value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, PODBOR_WISHES_MAX_LENGTH);
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, PODBOR_WISHES_MAX_LENGTH);
 }
 
 const BASE_GOAL_LABELS = new Set(PODBOR_GOALS.map((goal) => goal.label.toLowerCase()));
