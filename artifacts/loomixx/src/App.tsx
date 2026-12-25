@@ -29,7 +29,9 @@ import {
 import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import { useViewTransitionLocation } from '@/hooks/use-view-transition-location';
 import { applyRouteMeta, getRouteMeta } from '@/seo';
+import { openLumik } from '@/lib/ai-bridge';
 import { reachGoal, trackPageView } from '@/lib/metrika';
+import { markHeroMediaReady } from '@/lib/hero-media-ready';
 
 const AiDock = lazy(() => import('@/components/ai-assistant').then((m) => ({ default: m.AiDock })));
 
@@ -417,6 +419,17 @@ function Header() {
         </nav>
         <div className="top-actions">
           <ThemeToggle />
+          {isPodbor ? (
+            <button
+              type="button"
+              className="lumik-toggle"
+              aria-label="Открыть Люмика"
+              data-testid="button-podbor-lumik"
+              onClick={() => openLumik()}
+            >
+              <span className="ai-brand-mark" aria-hidden="true">l</span>
+            </button>
+          ) : null}
           <Link href={CONTACT_HREF} className="nav-cta" data-testid="link-contact-header">Обсудить проект <ArrowUpRight size={15} /></Link>
           <button
             type="button"
@@ -718,7 +731,29 @@ function ServiceOfferCard({ service }: { service: (typeof serviceItems)[number] 
   );
 }
 
+/** Совпадает с CSS `@media (max-width:850px)`: видео на главной не показываем. */
+const HERO_ART_MQ = '(min-width: 851px)';
+
+function isHeroArtViewport() {
+  if (typeof window === 'undefined') return true;
+  return window.matchMedia(HERO_ART_MQ).matches;
+}
+
 function Home() {
+  const [showHeroArt, setShowHeroArt] = useState(isHeroArtViewport);
+
+  useLayoutEffect(() => {
+    const mq = window.matchMedia(HERO_ART_MQ);
+    const sync = () => {
+      const show = mq.matches;
+      setShowHeroArt(show);
+      if (!show) markHeroMediaReady();
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
   return (
     <main className="home-main">
       <HomePager
@@ -730,10 +765,14 @@ function Home() {
               <div className="hero-lead reveal">
                 <h1>Цифровые<br />вещи <HeroRotatingPhrase /></h1>
                 <p className="hero-copy">От идеи до готового продукта<br />— проектируем и создаём цифровые продукты, которыми действительно удобно пользоваться.</p>
-                <Link href="/podbor" className="hero-cta" data-testid="link-hero-contact">Начать подбор <ArrowUpRight size={17} /></Link>
+                <p className="hero-path">Выбрать решение под свои задачи вы можете с помощью умного подбора либо вручную в IT-решениях.</p>
+                <div className="hero-ctas">
+                  <Link href="/podbor" className="hero-cta" data-testid="link-hero-contact">Начать подбор <ArrowUpRight size={17} /></Link>
+                  <Link href="/services" className="hero-cta hero-cta--ghost" data-testid="link-hero-services">IT-решения <ArrowUpRight size={17} /></Link>
+                </div>
               </div>
             </div>
-            <div className="hero-art"><HeroOrbitScene /></div>
+            {showHeroArt ? <div className="hero-art"><HeroOrbitScene /></div> : null}
           </section>
         }
         more={

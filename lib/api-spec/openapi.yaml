@@ -72,9 +72,11 @@ paths:
       summary: Match studio products to onboarding answers
       description: >
         Ranks catalog products for the service-picker questionnaire.
-        Uses a deterministic algorithm, and DeepSeek only when the visitor
-        entered a custom business or a custom goal. Prices and terms always
-        come from the studio catalog, never from the model.
+        The algorithm always produces candidates first. DeepSeek then
+        returns 3–4 catalog ids and a 2–3 sentence why for every completed
+        match. Timeout, invalid JSON, or an empty why falls back to the
+        algorithm. Prices and terms always come from the studio catalog,
+        never from the model.
       requestBody:
         required: true
         content:
@@ -88,6 +90,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AiPodborAnswer"
+        "400":
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorBody"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorBody"
+  /ai/podbor-goals:
+    post:
+      operationId: aiPodborGoals
+      tags: [ai]
+      summary: Suggest extra tasks for the selected business
+      description: >
+        Returns 4–6 short extra tasks for the visitor's business.
+        Visitor text is treated as data, not instructions. The six base
+        goals stay on the client. Without a DeepSeek key, on timeout, or
+        invalid model JSON the handler returns an empty suggestedGoals
+        list so the screen is not blocked and only the base six remain.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiPodborGoalsRequest"
+      responses:
+        "200":
+          description: Extra suggested tasks (empty on fallback)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiPodborGoalsAnswer"
         "400":
           description: Invalid request body
           content:
@@ -160,7 +198,7 @@ components:
           type: boolean
         goals:
           type: array
-          minItems: 1
+          minItems: 0
           maxItems: 6
           items:
             type: string
@@ -174,6 +212,53 @@ components:
         budget:
           type: string
           enum: [under30, "30to50", "50to100", over100]
+        suggestedGoals:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+          description: Extra AI-suggested tasks selected by the visitor
+        wishes:
+          type: string
+          maxLength: 500
+          description: Optional visitor wishes; treated as data
+    AiPodborGoalsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - businessName
+      properties:
+        businessName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        categoryId:
+          type: ["string", "null"]
+          maxLength: 40
+        categoryTitle:
+          type: string
+          maxLength: 80
+        customBusiness:
+          type: boolean
+    AiPodborGoalsAnswer:
+      type: object
+      additionalProperties: false
+      required:
+        - suggestedGoals
+        - source
+      properties:
+        suggestedGoals:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+        source:
+          type: string
+          enum: [deepseek, fallback]
     AiPodborItem:
       type: object
       additionalProperties: false
@@ -187,7 +272,7 @@ components:
         why:
           type: string
           minLength: 1
-          maxLength: 400
+          maxLength: 700
         score:
           type: number
     AiPodborAnswer:

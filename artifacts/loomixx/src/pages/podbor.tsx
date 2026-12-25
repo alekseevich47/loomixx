@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Clock, RussianRuble, Search, Sparkles, X } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import { aiPodbor } from '@workspace/api-client-react';
 import {
@@ -15,6 +15,7 @@ import { PodborRing } from '@/components/podbor/podbor-ring';
 import { openLumik } from '@/lib/ai-bridge';
 import { getPodborProduct, isPodborProductId } from '@/lib/podbor-catalog';
 import { searchPodborBusinesses } from '@/lib/podbor-businesses';
+import { fetchPodborSuggestedGoals } from '@/lib/podbor-suggested-goals';
 import { fallbackWhy, matchPodbor } from '@/lib/podbor-match';
 import {
   clearPodborState,
@@ -24,9 +25,12 @@ import {
   type PodborState,
 } from '@/lib/podbor-store';
 import {
+  clipPodborWishes,
   PODBOR_BUDGETS,
   PODBOR_GOALS,
   PODBOR_SCALES,
+  PODBOR_WISHES_MAX,
+  sanitizeSuggestedGoals,
   type PodborAnswers,
   type PodborBudgetId,
   type PodborGoalId,
@@ -39,23 +43,35 @@ import { reachGoal } from '@/lib/metrika';
 const ASSET_BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 const LEAD_EMAIL = 'loomixx.dev@yandex.ru';
 const MATCH_DELAY_MS = 2500;
+const MATCH_HEADING_AFTER_MS = 4000;
+const MATCH_HEADING_CYCLE_MS = 3200;
+const CHOICE_PAUSE_MS = 400;
+const MATCH_START_HEADING = 'Осуществляем умный подбор под Ваши цели';
+const MATCH_HEADINGS = [
+  'Обычно этот процесс занимает менее 30 секунд…',
+  'Сверяем задачи с каталогом решений…',
+  'Собираем формулировки под ваш бизнес…',
+  'Ещё немного — проверяем, что варианты стыкуются с бюджетом…',
+] as const;
 
-const STEP_RING: Record<PodborStep, 0 | 1 | 2 | 3 | 4> = {
+const STEP_RING: Record<PodborStep, 0 | 1 | 2 | 3 | 4 | 5> = {
   intro: 0,
   business: 1,
   goals: 2,
   scale: 3,
   budget: 4,
-  matching: 4,
-  results: 4,
-  lead: 4,
+  wishes: 5,
+  matching: 5,
+  results: 5,
+  lead: 5,
 };
 
 const STEP_CAPTION: Partial<Record<PodborStep, string>> = {
-  business: 'Всего 4 вопроса',
+  business: 'Всего 5 вопросов',
   goals: 'Осталось совсем немного',
-  scale: 'Ещё 2 вопроса',
-  budget: 'Последний вопрос',
+  scale: 'Ещё 3 вопроса',
+  budget: 'Ещё 1 вопрос',
+  wishes: 'Пожелания помогут точнее описать решение',
 };
 
 type LeadStatus = { state: 'idle' | 'sending' | 'sent' } | { state: 'error'; message: string };
@@ -70,6 +86,26 @@ function assetUrl(path: string) {
   return `${ASSET_BASE}${path.replace(/^\//, '')}`;
 }
 
+function pickMatchHeading(previous: string): string {
+  const pool = MATCH_HEADINGS.filter((item) => item !== previous);
+  return pool[Math.floor(Math.random() * pool.length)] ?? MATCH_HEADINGS[0];
+}
+
+function PodborOffer({ price, term }: { price: string; term: string }) {
+  return (
+    <div className="podbor-offer">
+      <span className="podbor-offer__price">
+        <RussianRuble size={16} strokeWidth={1.75} aria-hidden="true" />
+        {price}
+      </span>
+      <span className="podbor-offer__term">
+        <Clock size={16} strokeWidth={1.75} aria-hidden="true" />
+        {term}
+      </span>
+    </div>
+  );
+}
+
 export function PodborPage() {
   const [, setLocation] = useLocation();
   const reduceMotion = useReducedMotion();
@@ -77,6 +113,7 @@ export function PodborPage() {
   const [query, setQuery] = useState('');
   const [otherDraft, setOtherDraft] = useState('');
   const [editingOther, setEditingOther] = useState(false);
+  const [extraGoals, setExtraGoals] = useState<string[]>([]);
   const [carousel, setCarousel] = useState(0);
   const [detail, setDetail] = useState<PodborRecommendation | null>(null);
   const [lead, setLead] = useState<LeadStatus>({ state: 'idle' });
@@ -84,13 +121,22 @@ export function PodborPage() {
   const [contact, setContact] = useState('');
   const [consent, setConsent] = useState(false);
   const otherRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const pointerX = useRef<number | null>(null);
   const matchLock = useRef(false);
   const hydrated = useRef(false);
+  const choiceLock = useRef(false);
+  const choiceTimer = useRef<number | null>(null);
+  const [matchHeading, setMatchHeading] = useState(MATCH_START_HEADING);
 
   const { step, answers, recommendations, selectedId } = state;
   const searching = query.trim().length >= 2;
   const groups = useMemo(() => searchPodborBusinesses(query), [query]);
+  const visibleExtraGoals = useMemo(() => {
+    const selected = sanitizeSuggestedGoals(answers.suggestedGoals);
+    const seen = new Set(selected.map((item) => item.toLowerCase()));
+    return [...selected, ...sanitizeSuggestedGoals(extraGoals).filter((item) => !seen.has(item.toLowerCase()))];
+  }, [extraGoals, answers.suggestedGoals]);
   const selected = selectedId && isPodborProductId(selectedId) ? getPodborProduct(selectedId) : null;
   const currentRec = recommendations[carousel] ?? recommendations[0] ?? null;
   const currentProduct = currentRec && isPodborProductId(currentRec.productId)
@@ -103,6 +149,7 @@ export function PodborPage() {
     setQuery(stored.answers.customBusiness ? stored.answers.businessName : '');
     setOtherDraft(stored.answers.customGoal);
     setEditingOther(stored.answers.goals.includes('other'));
+    setExtraGoals(stored.answers.suggestedGoals);
     if (stored.step === 'matching' && stored.answers.scale && stored.answers.budget) {
       void runMatch(stored.answers);
     }
@@ -118,6 +165,37 @@ export function PodborPage() {
     if (editingOther) otherRef.current?.focus();
   }, [editingOther]);
 
+  useLayoutEffect(() => {
+    document.documentElement.dataset.podborStep = step;
+  }, [step]);
+
+  useLayoutEffect(() => () => {
+    delete document.documentElement.dataset.podborStep;
+  }, []);
+
+  useEffect(() => {
+    if (step !== 'goals') return;
+    const businessName = answers.businessName.trim();
+    if (!businessName) return;
+    const controller = new AbortController();
+    void fetchPodborSuggestedGoals(
+      {
+        businessName,
+        categoryId: answers.categoryId,
+        categoryTitle: answers.categoryTitle,
+        customBusiness: answers.customBusiness,
+      },
+      controller.signal,
+    )
+      .then((items) => {
+        if (!controller.signal.aborted) setExtraGoals(items);
+      })
+      .catch(() => {
+        /* aborted or network: keep the base list */
+      });
+    return () => controller.abort();
+  }, [step, answers.businessName, answers.categoryId, answers.categoryTitle, answers.customBusiness]);
+
   function patch(next: Partial<PodborState>) {
     setState((prev) => ({ ...prev, ...next }));
   }
@@ -126,8 +204,33 @@ export function PodborPage() {
     setState((prev) => ({ ...prev, answers: { ...prev.answers, ...next } }));
   }
 
+  function clearChoiceTimer() {
+    if (choiceTimer.current != null) {
+      window.clearTimeout(choiceTimer.current);
+      choiceTimer.current = null;
+    }
+    choiceLock.current = false;
+  }
+
   function go(next: PodborStep) {
+    clearChoiceTimer();
     patch({ step: next });
+  }
+
+  function pauseThen(next: () => void) {
+    if (choiceLock.current) return;
+    choiceLock.current = true;
+    const delay = reduceMotion ? 0 : CHOICE_PAUSE_MS;
+    if (delay === 0) {
+      choiceLock.current = false;
+      next();
+      return;
+    }
+    choiceTimer.current = window.setTimeout(() => {
+      choiceTimer.current = null;
+      choiceLock.current = false;
+      next();
+    }, delay);
   }
 
   function close() {
@@ -140,6 +243,7 @@ export function PodborPage() {
     setQuery('');
     setOtherDraft('');
     setEditingOther(false);
+    setExtraGoals([]);
     setCarousel(0);
     setDetail(null);
     setLead({ state: 'idle' });
@@ -147,19 +251,42 @@ export function PodborPage() {
     setContact('');
     setConsent(false);
     matchLock.current = false;
+    clearChoiceTimer();
+    setMatchHeading(MATCH_START_HEADING);
   }
 
   function chooseBusiness(nameValue: string, categoryId: string | null, categoryTitle: string, custom: boolean) {
+    const businessName = nameValue.trim().slice(0, 120);
+    const sameBusiness =
+      answers.businessName === businessName &&
+      answers.categoryId === categoryId &&
+      answers.customBusiness === custom;
+    if (!sameBusiness) setExtraGoals([]);
     patch({
       step: 'goals',
       answers: {
         ...answers,
-        businessName: nameValue.trim().slice(0, 120),
+        businessName,
         categoryId,
         categoryTitle,
         customBusiness: custom,
+        suggestedGoals: sameBusiness ? answers.suggestedGoals : [],
       },
     });
+  }
+
+  function clearSearch() {
+    setQuery('');
+    searchRef.current?.focus();
+  }
+
+  function toggleSuggestedGoal(label: string) {
+    const has = answers.suggestedGoals.includes(label);
+    if (has) {
+      patchAnswers({ suggestedGoals: answers.suggestedGoals.filter((item) => item !== label) });
+      return;
+    }
+    patchAnswers({ suggestedGoals: sanitizeSuggestedGoals([...answers.suggestedGoals, label]) });
   }
 
   function toggleGoal(id: PodborGoalId) {
@@ -182,7 +309,7 @@ export function PodborPage() {
   }
 
   const goalsReady =
-    answers.goals.length > 0 &&
+    (answers.goals.length > 0 || answers.suggestedGoals.length > 0) &&
     (!answers.goals.includes('other') || otherDraft.trim().length > 0);
 
   async function runMatch(nextAnswers: PodborAnswers) {
@@ -200,8 +327,10 @@ export function PodborPage() {
         customBusiness: nextAnswers.customBusiness,
         goals: nextAnswers.goals,
         customGoal: nextAnswers.customGoal,
+        suggestedGoals: sanitizeSuggestedGoals(nextAnswers.suggestedGoals),
         scale: nextAnswers.scale,
         budget: nextAnswers.budget,
+        wishes: clipPodborWishes(nextAnswers.wishes).trim(),
       });
       items = result.items.map((item) => ({
         productId: item.productId,
@@ -220,12 +349,24 @@ export function PodborPage() {
   }
 
   function chooseScale(id: PodborScaleId) {
+    if (choiceLock.current) return;
     patchAnswers({ scale: id });
-    go('budget');
+    pauseThen(() => go('budget'));
   }
 
   function chooseBudget(id: PodborBudgetId) {
-    const nextAnswers = { ...answers, budget: id, customGoal: otherDraft.trim() };
+    if (choiceLock.current) return;
+    patchAnswers({ budget: id, customGoal: otherDraft.trim() });
+    pauseThen(() => go('wishes'));
+  }
+
+  function finishWishes() {
+    const nextAnswers = {
+      ...answers,
+      customGoal: otherDraft.trim(),
+      wishes: clipPodborWishes(answers.wishes).trim(),
+      suggestedGoals: sanitizeSuggestedGoals(answers.suggestedGoals),
+    };
     void runMatch(nextAnswers);
   }
 
@@ -258,8 +399,10 @@ export function PodborPage() {
           customBusiness: answers.customBusiness ? 'yes' : '',
           goals: answers.goals,
           customGoal: answers.customGoal,
+          suggestedGoals: sanitizeSuggestedGoals(answers.suggestedGoals),
           scale: answers.scale,
           budget: answers.budget,
+          wishes: clipPodborWishes(answers.wishes).trim(),
         }),
       });
       if (!response.ok) {
@@ -277,8 +420,35 @@ export function PodborPage() {
     }
   }
 
-  const showDockPad = step === 'intro' || step === 'results' || step === 'lead';
-  const showFooter = step === 'business' || step === 'goals' || step === 'scale' || step === 'budget';
+  const showDockPad = step === 'intro';
+  const showFooter =
+    step === 'business' || step === 'goals' || step === 'scale' || step === 'budget' || step === 'wishes';
+  const wishesFilled = answers.wishes.trim().length > 0;
+  const cardWhy = currentRec
+    ? currentRec.why || fallbackWhy(currentRec.productId, answers) || currentProduct?.short || ''
+    : '';
+
+  useEffect(() => {
+    if (step !== 'matching') {
+      setMatchHeading(MATCH_START_HEADING);
+      return;
+    }
+    const started = Date.now();
+    let cycleTimer = 0;
+    const startTimer = window.setTimeout(() => {
+      setMatchHeading((prev) => (prev === MATCH_START_HEADING ? pickMatchHeading('') : prev));
+      cycleTimer = window.setInterval(() => {
+        if (Date.now() - started < MATCH_HEADING_AFTER_MS) return;
+        setMatchHeading((prev) => pickMatchHeading(prev));
+      }, MATCH_HEADING_CYCLE_MS);
+    }, MATCH_HEADING_AFTER_MS);
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearInterval(cycleTimer);
+    };
+  }, [step]);
+
+  useEffect(() => () => clearChoiceTimer(), []);
 
   return (
     <main className={`podbor-page${showDockPad ? ' podbor-page--dock' : ''}`} data-testid="page-podbor">
@@ -324,16 +494,38 @@ export function PodborPage() {
                 <section className={`podbor-business${searching ? ' is-searching' : ''}`}>
                   <h1>Какой у вас бизнес?</h1>
                   <p className="podbor-lead">Введите в поиске ваш бизнес — так мы точнее подберём решение.</p>
-                  <label className="podbor-search">
-                    <span className="sr-only">Поиск бизнеса</span>
+                  <div className="podbor-search">
+                    <label className="sr-only" htmlFor="podbor-search-input">Поиск бизнеса</label>
                     <input
+                      id="podbor-search-input"
+                      ref={searchRef}
                       value={query}
                       onChange={(event) => setQuery(event.target.value.slice(0, 120))}
                       placeholder="Например, кофейня или автосервис"
                       autoComplete="off"
+                      maxLength={120}
                       data-testid="input-podbor-search"
                     />
-                  </label>
+                    {query.length > 0 ? (
+                      <button
+                        type="button"
+                        className="podbor-search__action"
+                        onClick={clearSearch}
+                        aria-label="Очистить поиск"
+                        data-testid="button-podbor-search-clear"
+                      >
+                        <span className="podbor-search__icon" key="clear">
+                          <X size={18} />
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="podbor-search__action" aria-hidden="true">
+                        <span className="podbor-search__icon" key="search">
+                          <Search size={18} />
+                        </span>
+                      </span>
+                    )}
+                  </div>
                   <div className="podbor-scroll" hidden={!searching}>
                     {groups.map((group) => (
                       <div key={group.categoryId} className="podbor-group">
@@ -367,34 +559,8 @@ export function PodborPage() {
                   <h1>Какие задачи вам нужно решить?</h1>
                   <p className="podbor-lead">Выберите один или несколько вариантов</p>
                   <div className="podbor-scroll">
-                    {PODBOR_GOALS.map((goal) => {
+                    {PODBOR_GOALS.filter((goal) => goal.id !== 'other').map((goal) => {
                       const active = answers.goals.includes(goal.id);
-                      if (goal.id === 'other' && (editingOther || active)) {
-                        return (
-                          <label key={goal.id} className={`podbor-option podbor-option--check${active ? ' is-on' : ''}`}>
-                            <GoalIcon id={goal.id} />
-                            <input
-                              ref={otherRef}
-                              value={otherDraft}
-                              onChange={(event) => {
-                                const value = event.target.value.slice(0, 200);
-                                setOtherDraft(value);
-                                patchAnswers({ customGoal: value });
-                              }}
-                              placeholder="Опишите задачу"
-                              data-testid="input-podbor-other"
-                            />
-                            <button
-                              type="button"
-                              className={`podbor-check${active ? ' is-on' : ''}`}
-                              aria-pressed={active}
-                              onClick={() => toggleGoal('other')}
-                            >
-                              {active ? <Check size={14} /> : null}
-                            </button>
-                          </label>
-                        );
-                      }
                       return (
                         <button
                           key={goal.id}
@@ -408,6 +574,62 @@ export function PodborPage() {
                         </button>
                       );
                     })}
+                    {visibleExtraGoals.map((label) => {
+                      const active = answers.suggestedGoals.includes(label);
+                      return (
+                        <button
+                          key={`suggested-${label}`}
+                          type="button"
+                          className={`podbor-option podbor-option--check${active ? ' is-on' : ''}`}
+                          onClick={() => toggleSuggestedGoal(label)}
+                          data-testid="button-podbor-suggested-goal"
+                        >
+                          <GoalIcon id="suggested" />
+                          <span>{label}</span>
+                          <i className={`podbor-check${active ? ' is-on' : ''}`}>{active ? <Check size={14} /> : null}</i>
+                        </button>
+                      );
+                    })}
+                    {editingOther || answers.goals.includes('other') ? (
+                      <div
+                        className={`podbor-option podbor-option--check podbor-option--other${answers.goals.includes('other') ? ' is-on' : ''}`}
+                        onClick={() => otherRef.current?.focus()}
+                      >
+                        <GoalIcon id="other" />
+                        <input
+                          ref={otherRef}
+                          value={otherDraft}
+                          onChange={(event) => {
+                            const value = event.target.value.slice(0, 200);
+                            setOtherDraft(value);
+                            patchAnswers({ customGoal: value });
+                          }}
+                          placeholder="Опишите задачу"
+                          data-testid="input-podbor-other"
+                        />
+                        <button
+                          type="button"
+                          className={`podbor-check${answers.goals.includes('other') ? ' is-on' : ''}`}
+                          aria-pressed={answers.goals.includes('other')}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleGoal('other');
+                          }}
+                        >
+                          {answers.goals.includes('other') ? <Check size={14} /> : null}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="podbor-option podbor-option--check"
+                        onClick={() => toggleGoal('other')}
+                      >
+                        <GoalIcon id="other" />
+                        <span>Другое</span>
+                        <i className="podbor-check" />
+                      </button>
+                    )}
                   </div>
                 </section>
               ) : null}
@@ -415,7 +637,7 @@ export function PodborPage() {
               {step === 'scale' ? (
                 <section className="podbor-scale">
                   <h1>Какой у вас масштаб бизнеса?</h1>
-                  <p className="podbor-lead">Это поможет подобрать оптимальный тариф</p>
+                  <p className="podbor-lead">Это поможет подобрать оптимальное решение</p>
                   <div className="podbor-scroll">
                     {PODBOR_SCALES.map((item) => (
                       <button
@@ -441,7 +663,7 @@ export function PodborPage() {
               {step === 'budget' ? (
                 <section className="podbor-budget">
                   <h1>Какой бюджет вы рассматриваете?</h1>
-                  <p className="podbor-lead">Это поможет предложить оптимальное решение</p>
+                  <p className="podbor-lead">Это поможет предложить выгодное решение</p>
                   <div className="podbor-scroll">
                     {PODBOR_BUDGETS.map((item) => (
                       <button
@@ -460,10 +682,40 @@ export function PodborPage() {
                 </section>
               ) : null}
 
+              {step === 'wishes' ? (
+                <section className="podbor-wishes">
+                  <h1>Ваши пожелания</h1>
+                  <p className="podbor-lead">Можно написать пожелания, если они есть.</p>
+                  <label className="podbor-wishes__field">
+                    <span className="sr-only">Пожелания</span>
+                    <textarea
+                      value={answers.wishes}
+                      onChange={(event) => patchAnswers({ wishes: clipPodborWishes(event.target.value) })}
+                      maxLength={PODBOR_WISHES_MAX}
+                      placeholder="Например, запуск к сезону или интеграция с текущей записью"
+                      data-testid="input-podbor-wishes"
+                    />
+                  </label>
+                </section>
+              ) : null}
+
               {step === 'matching' ? (
                 <section className="podbor-matching">
                   <span className="podbor-spinner" aria-hidden="true" />
-                  <h1>Осуществляем умный подбор под Ваши цели</h1>
+                  <h1>
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={matchHeading}
+                        className="podbor-matching__heading"
+                        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.28 }}
+                      >
+                        {matchHeading}
+                      </motion.span>
+                    </AnimatePresence>
+                  </h1>
                 </section>
               ) : null}
 
@@ -489,12 +741,9 @@ export function PodborPage() {
                     <button type="button" className="podbor-card__hit" onClick={() => setDetail(currentRec)}>
                       <img src={assetUrl(currentProduct.image)} alt={currentProduct.imageAlt} />
                       <h2>{currentProduct.title}</h2>
-                      <p>{currentProduct.short}</p>
-                      <div className="podbor-card__meta">
-                        <span>{currentProduct.price}</span>
-                        <span>{currentProduct.term}</span>
-                      </div>
+                      <p>{cardWhy}</p>
                     </button>
+                    <PodborOffer price={currentProduct.price} term={currentProduct.term} />
                     <button type="button" className="podbor-btn podbor-btn--green" onClick={() => setDetail(currentRec)}>
                       Подробнее
                     </button>
@@ -525,7 +774,6 @@ export function PodborPage() {
                   </div>
                   <h1>Отлично!</h1>
                   <p>Теперь мы знаем, что вам нужно. Оставьте заявку, и мы свяжемся с вами для обсуждения проекта.</p>
-                  {selected ? <p className="podbor-leadform__picked">Выбрано: {selected.title}</p> : null}
                   <form onSubmit={submitLead} data-testid="form-podbor-lead">
                     <label className={`podbor-float${name ? ' is-filled' : ''}`}>
                       <input
@@ -578,12 +826,18 @@ export function PodborPage() {
         </div>
 
         {showFooter ? (
-          <footer className="podbor-foot">
-            {step === 'business' || step === 'goals' || step === 'scale' || step === 'budget' ? (
+          <footer className={`podbor-foot${step === 'wishes' ? ' podbor-foot--wishes' : ''}`}>
+            {step === 'business' || step === 'goals' || step === 'scale' || step === 'budget' || step === 'wishes' ? (
               <button
                 type="button"
                 className="podbor-back"
-                onClick={() => go(step === 'business' ? 'intro' : step === 'goals' ? 'business' : step === 'scale' ? 'goals' : 'scale')}
+                onClick={() => go(
+                  step === 'business' ? 'intro'
+                    : step === 'goals' ? 'business'
+                      : step === 'scale' ? 'goals'
+                        : step === 'budget' ? 'scale'
+                          : 'budget',
+                )}
               >
                 <ArrowLeft size={16} /> Назад
               </button>
@@ -607,6 +861,41 @@ export function PodborPage() {
               >
                 <ArrowRight size={18} />
               </button>
+            ) : step === 'wishes' ? (
+              <motion.button
+                type="button"
+                className={wishesFilled ? 'podbor-next' : 'podbor-skip'}
+                layout={!reduceMotion}
+                onClick={finishWishes}
+                aria-label={wishesFilled ? 'Далее' : 'Пропустить'}
+                data-testid="button-podbor-wishes-next"
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  {wishesFilled ? (
+                    <motion.span
+                      key="arrow"
+                      className="podbor-wishes-next__inner"
+                      initial={reduceMotion ? false : { opacity: 0, scale: 0.72 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={reduceMotion ? undefined : { opacity: 0, scale: 0.72 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.18 }}
+                    >
+                      <ArrowRight size={18} />
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="skip"
+                      className="podbor-wishes-next__inner"
+                      initial={reduceMotion ? false : { opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={reduceMotion ? undefined : { opacity: 0 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.18 }}
+                    >
+                      Пропустить
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
             ) : (
               <span />
             )}
@@ -622,9 +911,10 @@ export function PodborPage() {
               <DialogTitle>{getPodborProduct(detail.productId)!.title}</DialogTitle>
               <DialogDescription>{getPodborProduct(detail.productId)!.description}</DialogDescription>
               <p className="podbor-modal__why">{detail.why || fallbackWhy(detail.productId, answers)}</p>
-              <p className="podbor-modal__meta">
-                {getPodborProduct(detail.productId)!.price} · {getPodborProduct(detail.productId)!.term}
-              </p>
+              <PodborOffer
+                price={getPodborProduct(detail.productId)!.price}
+                term={getPodborProduct(detail.productId)!.term}
+              />
               <button
                 type="button"
                 className="podbor-btn podbor-btn--green"
@@ -643,11 +933,11 @@ export function PodborPage() {
       </Dialog>
 
       <Dialog open={lead.state === 'sent'} onOpenChange={(open) => { if (!open) { setLead({ state: 'idle' }); close(); } }}>
-        <DialogContent className="lead-success-dialog" overlayClassName="lead-success-overlay" data-testid="status-podbor-success">
+        <DialogContent className="lead-success-dialog lead-success-dialog--podbor" overlayClassName="lead-success-overlay" data-testid="status-podbor-success">
           <DialogTitle className="lead-success-dialog__title">Заявка отправлена</DialogTitle>
-          <DialogDescription className="lead-success-dialog__text">Скоро с вами свяжутся.</DialogDescription>
+          <DialogDescription className="lead-success-dialog__text">В течение часа с вами свяжется менеджер.</DialogDescription>
           <DialogClose asChild>
-            <button type="button" className="hero-cta lead-success-dialog__cta">Понятно</button>
+            <button type="button" className="hero-cta lead-success-dialog__cta">Буду ждать</button>
           </DialogClose>
         </DialogContent>
       </Dialog>

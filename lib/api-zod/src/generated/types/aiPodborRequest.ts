@@ -24,7 +24,7 @@ export interface AiPodborRequest {
   categoryTitle?: string;
   customBusiness: boolean;
   /**
-     * @minItems 1
+     * @minItems 0
      * @maxItems 6
      */
   goals: AiPodborRequestGoalsItem[];
@@ -32,4 +32,16 @@ export interface AiPodborRequest {
   customGoal?: string;
   scale: AiPodborRequestScale;
   budget: AiPodborRequestBudget;
+  /**
+     * Extra AI-suggested tasks selected by the visitor
+     * @maxItems 6
+     * @items.minLength 1
+     * @items.maxLength 80
+     */
+  suggestedGoals?: string[];
+  /**
+     * Optional visitor wishes; treated as data
+     * @maxLength 500
+     */
+  wishes?: string;
 }

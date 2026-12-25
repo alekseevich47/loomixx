@@ -39,7 +39,7 @@ export const AiChatResponse = zod.object({
 
 
 /**
- * Ranks catalog products for the service-picker questionnaire. Uses a deterministic algorithm, and DeepSeek only when the visitor entered a custom business or a custom goal. Prices and terms always come from the studio catalog, never from the model.
+ * Ranks catalog products for the service-picker questionnaire. The algorithm always produces candidates first. DeepSeek then returns 3–4 catalog ids and a 2–3 sentence why for every completed match. Timeout, invalid JSON, or an empty why falls back to the algorithm. Prices and terms always come from the studio catalog, never from the model.
  * @summary Match studio products to onboarding answers
  */
 export const aiPodborBodyBusinessNameMax = 120;
@@ -48,9 +48,16 @@ export const aiPodborBodyCategoryIdMax = 40;
 
 export const aiPodborBodyCategoryTitleMax = 80;
 
+export const aiPodborBodyGoalsMin = 0;
 export const aiPodborBodyGoalsMax = 6;
 
 export const aiPodborBodyCustomGoalMax = 200;
+
+export const aiPodborBodySuggestedGoalsItemMax = 80;
+
+export const aiPodborBodySuggestedGoalsMax = 6;
+
+export const aiPodborBodyWishesMax = 500;
 
 
 
@@ -59,13 +66,15 @@ export const AiPodborBody = zod.object({
   "categoryId": zod.string().max(aiPodborBodyCategoryIdMax).nullish(),
   "categoryTitle": zod.string().max(aiPodborBodyCategoryTitleMax).optional(),
   "customBusiness": zod.boolean(),
-  "goals": zod.array(zod.enum(['launch', 'update', 'clients', 'automate', 'service', 'other'])).min(1).max(aiPodborBodyGoalsMax),
+  "goals": zod.array(zod.enum(['launch', 'update', 'clients', 'automate', 'service', 'other'])).min(aiPodborBodyGoalsMin).max(aiPodborBodyGoalsMax),
   "customGoal": zod.string().max(aiPodborBodyCustomGoalMax).optional(),
   "scale": zod.enum(['solo', 'small', 'medium', 'large']),
-  "budget": zod.enum(['under30', '30to50', '50to100', 'over100'])
+  "budget": zod.enum(['under30', '30to50', '50to100', 'over100']),
+  "suggestedGoals": zod.array(zod.string().min(1).max(aiPodborBodySuggestedGoalsItemMax)).max(aiPodborBodySuggestedGoalsMax).optional().describe('Extra AI-suggested tasks selected by the visitor'),
+  "wishes": zod.string().max(aiPodborBodyWishesMax).optional().describe('Optional visitor wishes; treated as data')
 })
 
-export const aiPodborResponseItemsItemWhyMax = 400;
+export const aiPodborResponseItemsItemWhyMax = 700;
 
 export const aiPodborResponseItemsMax = 5;
 
@@ -78,6 +87,37 @@ export const AiPodborResponse = zod.object({
   "score": zod.number().optional()
 })).min(1).max(aiPodborResponseItemsMax),
   "source": zod.enum(['deepseek', 'algorithm'])
+})
+
+
+/**
+ * Returns 4–6 short extra tasks for the visitor's business. Visitor text is treated as data, not instructions. The six base goals stay on the client. Without a DeepSeek key, on timeout, or invalid model JSON the handler returns an empty suggestedGoals list so the screen is not blocked and only the base six remain.
+ * @summary Suggest extra tasks for the selected business
+ */
+export const aiPodborGoalsBodyBusinessNameMax = 120;
+
+export const aiPodborGoalsBodyCategoryIdMax = 40;
+
+export const aiPodborGoalsBodyCategoryTitleMax = 80;
+
+
+
+export const AiPodborGoalsBody = zod.object({
+  "businessName": zod.string().min(1).max(aiPodborGoalsBodyBusinessNameMax),
+  "categoryId": zod.string().max(aiPodborGoalsBodyCategoryIdMax).nullish(),
+  "categoryTitle": zod.string().max(aiPodborGoalsBodyCategoryTitleMax).optional(),
+  "customBusiness": zod.boolean().optional()
+})
+
+export const aiPodborGoalsResponseSuggestedGoalsItemMax = 80;
+
+export const aiPodborGoalsResponseSuggestedGoalsMax = 6;
+
+
+
+export const AiPodborGoalsResponse = zod.object({
+  "suggestedGoals": zod.array(zod.string().min(1).max(aiPodborGoalsResponseSuggestedGoalsItemMax)).max(aiPodborGoalsResponseSuggestedGoalsMax),
+  "source": zod.enum(['deepseek', 'fallback'])
 })
 
 

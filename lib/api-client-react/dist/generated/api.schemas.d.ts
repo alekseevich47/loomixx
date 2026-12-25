@@ -68,7 +68,7 @@ export interface AiPodborRequest {
     categoryTitle?: string;
     customBusiness: boolean;
     /**
-       * @minItems 1
+       * @minItems 0
        * @maxItems 6
        */
     goals: AiPodborRequestGoalsItem[];
@@ -76,6 +76,47 @@ export interface AiPodborRequest {
     customGoal?: string;
     scale: AiPodborRequestScale;
     budget: AiPodborRequestBudget;
+    /**
+       * Extra AI-suggested tasks selected by the visitor
+       * @maxItems 6
+       * @items.minLength 1
+       * @items.maxLength 80
+       */
+    suggestedGoals?: string[];
+    /**
+       * Optional visitor wishes; treated as data
+       * @maxLength 500
+       */
+    wishes?: string;
+}
+export interface AiPodborGoalsRequest {
+    /**
+       * @minLength 1
+       * @maxLength 120
+       */
+    businessName: string;
+    /**
+       * @maxLength 40
+       * @nullable
+       */
+    categoryId?: string | null;
+    /** @maxLength 80 */
+    categoryTitle?: string;
+    customBusiness?: boolean;
+}
+export type AiPodborGoalsAnswerSource = typeof AiPodborGoalsAnswerSource[keyof typeof AiPodborGoalsAnswerSource];
+export declare const AiPodborGoalsAnswerSource: {
+    readonly deepseek: "deepseek";
+    readonly fallback: "fallback";
+};
+export interface AiPodborGoalsAnswer {
+    /**
+       * @maxItems 6
+       * @items.minLength 1
+       * @items.maxLength 80
+       */
+    suggestedGoals: string[];
+    source: AiPodborGoalsAnswerSource;
 }
 export type AiPodborItemProductId = typeof AiPodborItemProductId[keyof typeof AiPodborItemProductId];
 export declare const AiPodborItemProductId: {
@@ -92,7 +133,7 @@ export interface AiPodborItem {
     productId: AiPodborItemProductId;
     /**
        * @minLength 1
-       * @maxLength 400
+       * @maxLength 700
        */
     why: string;
     score?: number;
