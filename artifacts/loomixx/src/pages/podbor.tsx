@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
@@ -117,6 +117,14 @@ export function PodborPage() {
   useEffect(() => {
     if (editingOther) otherRef.current?.focus();
   }, [editingOther]);
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.podborStep = step;
+  }, [step]);
+
+  useLayoutEffect(() => () => {
+    delete document.documentElement.dataset.podborStep;
+  }, []);
 
   function patch(next: Partial<PodborState>) {
     setState((prev) => ({ ...prev, ...next }));
@@ -277,7 +285,7 @@ export function PodborPage() {
     }
   }
 
-  const showDockPad = step === 'intro' || step === 'results' || step === 'lead';
+  const showDockPad = step === 'intro';
   const showFooter = step === 'business' || step === 'goals' || step === 'scale' || step === 'budget';
 
   return (
