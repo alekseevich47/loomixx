@@ -44,7 +44,7 @@ export declare const AiChatResponse: zod.ZodObject<{
     source: "deepseek" | "fallback";
 }>;
 /**
- * Ranks catalog products for the service-picker questionnaire. Uses a deterministic algorithm, and DeepSeek only when the visitor entered a custom business or a custom goal. Prices and terms always come from the studio catalog, never from the model.
+ * Ranks catalog products for the service-picker questionnaire. The algorithm always produces candidates first. DeepSeek then returns 3–4 catalog ids and a 2–3 sentence why for every completed match. Timeout, invalid JSON, or an empty why falls back to the algorithm. Prices and terms always come from the studio catalog, never from the model.
  * @summary Match studio products to onboarding answers
  */
 export declare const aiPodborBodyBusinessNameMax = 120;
@@ -52,6 +52,9 @@ export declare const aiPodborBodyCategoryIdMax = 40;
 export declare const aiPodborBodyCategoryTitleMax = 80;
 export declare const aiPodborBodyGoalsMax = 6;
 export declare const aiPodborBodyCustomGoalMax = 200;
+export declare const aiPodborBodySuggestedGoalsItemMax = 80;
+export declare const aiPodborBodySuggestedGoalsMax = 6;
+export declare const aiPodborBodyWishesMax = 500;
 export declare const AiPodborBody: zod.ZodObject<{
     businessName: zod.ZodString;
     categoryId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -61,6 +64,8 @@ export declare const AiPodborBody: zod.ZodObject<{
     customGoal: zod.ZodOptional<zod.ZodString>;
     scale: zod.ZodEnum<["solo", "small", "medium", "large"]>;
     budget: zod.ZodEnum<["under30", "30to50", "50to100", "over100"]>;
+    suggestedGoals: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
+    wishes: zod.ZodOptional<zod.ZodString>;
 }, "strip", zod.ZodTypeAny, {
     businessName: string;
     customBusiness: boolean;
@@ -70,6 +75,8 @@ export declare const AiPodborBody: zod.ZodObject<{
     categoryId?: string | null | undefined;
     categoryTitle?: string | undefined;
     customGoal?: string | undefined;
+    suggestedGoals?: string[] | undefined;
+    wishes?: string | undefined;
 }, {
     businessName: string;
     customBusiness: boolean;
@@ -79,8 +86,10 @@ export declare const AiPodborBody: zod.ZodObject<{
     categoryId?: string | null | undefined;
     categoryTitle?: string | undefined;
     customGoal?: string | undefined;
+    suggestedGoals?: string[] | undefined;
+    wishes?: string | undefined;
 }>;
-export declare const aiPodborResponseItemsItemWhyMax = 400;
+export declare const aiPodborResponseItemsItemWhyMax = 700;
 export declare const aiPodborResponseItemsMax = 5;
 export declare const AiPodborResponse: zod.ZodObject<{
     items: zod.ZodArray<zod.ZodObject<{
@@ -111,5 +120,40 @@ export declare const AiPodborResponse: zod.ZodObject<{
         why: string;
         score?: number | undefined;
     }[];
+}>;
+/**
+ * Returns 4–6 short extra tasks for the visitor's business. Visitor text is treated as data, not instructions. The six base goals stay on the client. Without a DeepSeek key, on timeout, or invalid model JSON the handler returns an empty suggestedGoals list so the screen is not blocked and only the base six remain.
+ * @summary Suggest extra tasks for the selected business
+ */
+export declare const aiPodborGoalsBodyBusinessNameMax = 120;
+export declare const aiPodborGoalsBodyCategoryIdMax = 40;
+export declare const aiPodborGoalsBodyCategoryTitleMax = 80;
+export declare const AiPodborGoalsBody: zod.ZodObject<{
+    businessName: zod.ZodString;
+    categoryId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    categoryTitle: zod.ZodOptional<zod.ZodString>;
+    customBusiness: zod.ZodOptional<zod.ZodBoolean>;
+}, "strip", zod.ZodTypeAny, {
+    businessName: string;
+    categoryId?: string | null | undefined;
+    categoryTitle?: string | undefined;
+    customBusiness?: boolean | undefined;
+}, {
+    businessName: string;
+    categoryId?: string | null | undefined;
+    categoryTitle?: string | undefined;
+    customBusiness?: boolean | undefined;
+}>;
+export declare const aiPodborGoalsResponseSuggestedGoalsItemMax = 80;
+export declare const aiPodborGoalsResponseSuggestedGoalsMax = 6;
+export declare const AiPodborGoalsResponse: zod.ZodObject<{
+    suggestedGoals: zod.ZodArray<zod.ZodString, "many">;
+    source: zod.ZodEnum<["deepseek", "fallback"]>;
+}, "strip", zod.ZodTypeAny, {
+    source: "deepseek" | "fallback";
+    suggestedGoals: string[];
+}, {
+    source: "deepseek" | "fallback";
+    suggestedGoals: string[];
 }>;
 //# sourceMappingURL=api.d.ts.map

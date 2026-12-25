@@ -55,6 +55,28 @@ function parseGoals(body: unknown): string[] {
   return goals.slice(0, 6);
 }
 
+function parseSuggestedGoals(body: unknown): string[] {
+  const raw = (body as Record<string, unknown> | undefined)?.suggestedGoals;
+  const list = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+      ? raw.split(/\n|;/)
+      : [];
+  const goals: string[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    if (typeof item !== "string") continue;
+    const label = item.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    goals.push(label);
+    if (goals.length >= 6) break;
+  }
+  return goals;
+}
+
 function buildPodborMessage(body: unknown): { kind: string; message: string } | { error: string } {
   const productId = field(body, "productId", 40);
   if (!isPodborProductId(productId)) {
@@ -66,8 +88,10 @@ function buildPodborMessage(body: unknown): { kind: string; message: string } | 
   const customGoal = field(body, "customGoal", 200);
   const scale = field(body, "scale", 20);
   const budget = field(body, "budget", 20);
-  const why = field(body, "why", 400);
+  const why = field(body, "why", 700);
   const goals = parseGoals(body);
+  const suggestedGoals = parseSuggestedGoals(body);
+  const wishes = field(body, "wishes", 500);
   const customBusiness = field(body, "customBusiness", 8) === "yes";
 
   if (!businessName || !goals.length || !PODBOR_SCALE_LABELS[scale] || !PODBOR_BUDGET_LABELS[budget]) {
@@ -84,6 +108,8 @@ function buildPodborMessage(body: unknown): { kind: string; message: string } | 
     `Бизнес: ${businessName}${customBusiness ? " (свой вариант)" : ""}`,
     `Категория: ${categoryTitle || "—"}`,
     `Задачи: ${goalText}`,
+    suggestedGoals.length ? `Доп. задачи: ${suggestedGoals.join("; ")}` : "",
+    wishes ? `Пожелания: ${wishes}` : "",
     `Масштаб: ${PODBOR_SCALE_LABELS[scale]}`,
     `Бюджет: ${PODBOR_BUDGET_LABELS[budget]}`,
     `Выбранное решение: ${product.title}`,

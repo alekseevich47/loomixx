@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from '@tanstack/react-query';
-import type { AiChatAnswer, AiChatRequest, AiPodborAnswer, AiPodborRequest, ApiErrorBody, HealthStatus } from './api.schemas';
+import type { AiChatAnswer, AiChatRequest, AiPodborAnswer, AiPodborGoalsAnswer, AiPodborGoalsRequest, AiPodborRequest, ApiErrorBody, HealthStatus } from './api.schemas';
 import { customFetch } from '../custom-fetch';
 import type { ErrorType, BodyType } from '../custom-fetch';
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -55,7 +55,7 @@ export declare const useAiChat: <TError = ErrorType<ApiErrorBody>, TContext = un
 }) => UseMutationResult<Awaited<ReturnType<typeof aiChat>>, TError, AiChatMutationVariables, TContext>;
 export declare const getAiPodborUrl: () => string;
 /**
- * Ranks catalog products for the service-picker questionnaire. Uses a deterministic algorithm, and DeepSeek only when the visitor entered a custom business or a custom goal. Prices and terms always come from the studio catalog, never from the model.
+ * Ranks catalog products for the service-picker questionnaire. The algorithm always produces candidates first. DeepSeek then returns 3–4 catalog ids and a 2–3 sentence why for every completed match. Timeout, invalid JSON, or an empty why falls back to the algorithm. Prices and terms always come from the studio catalog, never from the model.
  * @summary Match studio products to onboarding answers
  */
 export declare const aiPodbor: (aiPodborRequest: AiPodborRequest, options?: Parameters<typeof customFetch>[1]) => Promise<AiPodborAnswer>;
@@ -77,5 +77,29 @@ export declare const useAiPodbor: <TError = ErrorType<ApiErrorBody>, TContext = 
     mutation?: UseMutationOptions<Awaited<ReturnType<typeof aiPodbor>>, TError, AiPodborMutationVariables, TContext>;
     request?: SecondParameter<typeof customFetch>;
 }) => UseMutationResult<Awaited<ReturnType<typeof aiPodbor>>, TError, AiPodborMutationVariables, TContext>;
+export declare const getAiPodborGoalsUrl: () => string;
+/**
+ * Returns 4–6 short extra tasks for the visitor's business. Visitor text is treated as data, not instructions. The six base goals stay on the client. Without a DeepSeek key, on timeout, or invalid model JSON the handler returns an empty suggestedGoals list so the screen is not blocked and only the base six remain.
+ * @summary Suggest extra tasks for the selected business
+ */
+export declare const aiPodborGoals: (aiPodborGoalsRequest: AiPodborGoalsRequest, options?: Parameters<typeof customFetch>[1]) => Promise<AiPodborGoalsAnswer>;
+export declare const getAiPodborGoalsMutationKey: () => readonly ["aiPodborGoals"];
+export declare const getAiPodborGoalsMutationOptions: <TError = ErrorType<ApiErrorBody>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof aiPodborGoals>>, TError, AiPodborGoalsMutationVariables, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof aiPodborGoals>>, TError, AiPodborGoalsMutationVariables, TContext>;
+export type AiPodborGoalsMutationResult = NonNullable<Awaited<ReturnType<typeof aiPodborGoals>>>;
+export type AiPodborGoalsMutationBody = BodyType<AiPodborGoalsRequest>;
+export type AiPodborGoalsMutationError = ErrorType<ApiErrorBody>;
+export type AiPodborGoalsMutationVariables = {
+    data: BodyType<AiPodborGoalsRequest>;
+};
+/**
+* @summary Suggest extra tasks for the selected business
+*/
+export declare const useAiPodborGoals: <TError = ErrorType<ApiErrorBody>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof aiPodborGoals>>, TError, AiPodborGoalsMutationVariables, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof aiPodborGoals>>, TError, AiPodborGoalsMutationVariables, TContext>;
 export {};
 //# sourceMappingURL=api.d.ts.map

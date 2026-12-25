@@ -81,6 +81,8 @@ export async function askDeepseekJson(params: {
   system: string;
   user: string;
   timeoutMs?: number;
+  temperature?: number;
+  maxTokens?: number;
 }): Promise<DeepseekChatResult> {
   const apiKey = process.env["DEEPSEEK_API_KEY"]?.trim();
   if (!apiKey) {
@@ -99,8 +101,8 @@ export async function askDeepseekJson(params: {
       },
       body: JSON.stringify({
         model: getModel(),
-        temperature: 0.2,
-        max_tokens: 900,
+        temperature: params.temperature ?? 0.2,
+        max_tokens: params.maxTokens ?? 900,
         thinking: { type: "disabled" },
         response_format: { type: "json_object" },
         messages: [
