@@ -29,6 +29,10 @@ export const PODBOR_BUDGETS = [
 
 export type PodborBudgetId = (typeof PODBOR_BUDGETS)[number]['id'];
 
+export const SUGGESTED_GOAL_MAX_LENGTH = 80;
+export const SUGGESTED_GOAL_MAX_COUNT = 6;
+export const PODBOR_WISHES_MAX_LENGTH = 500;
+
 export type PodborAnswers = {
   businessName: string;
   categoryId: string | null;
@@ -36,6 +40,8 @@ export type PodborAnswers = {
   customBusiness: boolean;
   goals: PodborGoalId[];
   customGoal: string;
+  suggestedGoals: string[];
+  wishes: string;
   scale: PodborScaleId | null;
   budget: PodborBudgetId | null;
 };
@@ -63,19 +69,46 @@ export const EMPTY_PODBOR_ANSWERS: PodborAnswers = {
   customBusiness: false,
   goals: [],
   customGoal: '',
+  suggestedGoals: [],
+  wishes: '',
   scale: null,
   budget: null,
 };
+
+export function clipPodborWishes(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, PODBOR_WISHES_MAX_LENGTH);
+}
+
+const BASE_GOAL_LABELS = new Set(PODBOR_GOALS.map((goal) => goal.label.toLowerCase()));
+
+export function sanitizeSuggestedGoals(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const items: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'string') continue;
+    const text = entry.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SUGGESTED_GOAL_MAX_LENGTH);
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key) || BASE_GOAL_LABELS.has(key)) continue;
+    seen.add(key);
+    items.push(text);
+    if (items.length >= SUGGESTED_GOAL_MAX_COUNT) break;
+  }
+  return items;
+}
 
 export function needsAiMatch(answers: PodborAnswers): boolean {
   return answers.customBusiness || answers.goals.includes('other') || answers.customGoal.trim().length > 0;
 }
 
 export function goalLabels(answers: PodborAnswers): string[] {
-  return answers.goals.map((id) => {
+  const base = answers.goals.map((id) => {
     if (id === 'other' && answers.customGoal.trim()) return answers.customGoal.trim();
     return PODBOR_GOALS.find((goal) => goal.id === id)?.label ?? id;
   });
+  return [...base, ...sanitizeSuggestedGoals(answers.suggestedGoals)];
 }
 
 export function scaleLabel(id: PodborScaleId | null): string {

@@ -1,6 +1,8 @@
 import {
   EMPTY_PODBOR_ANSWERS,
   PODBOR_STORE,
+  clipPodborWishes,
+  sanitizeSuggestedGoals,
   type PodborAnswers,
   type PodborRecommendation,
   type PodborStep,
@@ -25,9 +27,14 @@ export function readPodborState(): PodborState {
     const raw = sessionStorage.getItem(PODBOR_STORE);
     if (!raw) return EMPTY_PODBOR_STATE;
     const parsed = JSON.parse(raw) as Partial<PodborState>;
+    const answers = { ...EMPTY_PODBOR_ANSWERS, ...parsed.answers };
     return {
       step: parsed.step ?? 'intro',
-      answers: { ...EMPTY_PODBOR_ANSWERS, ...parsed.answers },
+      answers: {
+        ...answers,
+        suggestedGoals: sanitizeSuggestedGoals(answers.suggestedGoals),
+        wishes: clipPodborWishes(answers.wishes),
+      },
       recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations : [],
       selectedId: typeof parsed.selectedId === 'string' ? parsed.selectedId : null,
     };

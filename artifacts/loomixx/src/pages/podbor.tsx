@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Search, Sparkles, X } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import { aiPodbor } from '@workspace/api-client-react';
 import {
@@ -15,6 +15,7 @@ import { PodborRing } from '@/components/podbor/podbor-ring';
 import { openLumik } from '@/lib/ai-bridge';
 import { getPodborProduct, isPodborProductId } from '@/lib/podbor-catalog';
 import { searchPodborBusinesses } from '@/lib/podbor-businesses';
+import { fetchPodborSuggestedGoals } from '@/lib/podbor-suggested-goals';
 import { fallbackWhy, matchPodbor } from '@/lib/podbor-match';
 import {
   clearPodborState,
@@ -27,6 +28,8 @@ import {
   PODBOR_BUDGETS,
   PODBOR_GOALS,
   PODBOR_SCALES,
+  clipPodborWishes,
+  sanitizeSuggestedGoals,
   type PodborAnswers,
   type PodborBudgetId,
   type PodborGoalId,
@@ -77,6 +80,7 @@ export function PodborPage() {
   const [query, setQuery] = useState('');
   const [otherDraft, setOtherDraft] = useState('');
   const [editingOther, setEditingOther] = useState(false);
+  const [extraGoals, setExtraGoals] = useState<string[]>([]);
   const [carousel, setCarousel] = useState(0);
   const [detail, setDetail] = useState<PodborRecommendation | null>(null);
   const [lead, setLead] = useState<LeadStatus>({ state: 'idle' });
@@ -84,6 +88,7 @@ export function PodborPage() {
   const [contact, setContact] = useState('');
   const [consent, setConsent] = useState(false);
   const otherRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const pointerX = useRef<number | null>(null);
   const matchLock = useRef(false);
   const hydrated = useRef(false);
@@ -91,6 +96,11 @@ export function PodborPage() {
   const { step, answers, recommendations, selectedId } = state;
   const searching = query.trim().length >= 2;
   const groups = useMemo(() => searchPodborBusinesses(query), [query]);
+  const visibleExtraGoals = useMemo(() => {
+    const selected = sanitizeSuggestedGoals(answers.suggestedGoals);
+    const seen = new Set(selected.map((item) => item.toLowerCase()));
+    return [...selected, ...sanitizeSuggestedGoals(extraGoals).filter((item) => !seen.has(item.toLowerCase()))];
+  }, [extraGoals, answers.suggestedGoals]);
   const selected = selectedId && isPodborProductId(selectedId) ? getPodborProduct(selectedId) : null;
   const currentRec = recommendations[carousel] ?? recommendations[0] ?? null;
   const currentProduct = currentRec && isPodborProductId(currentRec.productId)
@@ -103,6 +113,7 @@ export function PodborPage() {
     setQuery(stored.answers.customBusiness ? stored.answers.businessName : '');
     setOtherDraft(stored.answers.customGoal);
     setEditingOther(stored.answers.goals.includes('other'));
+    setExtraGoals(stored.answers.suggestedGoals);
     if (stored.step === 'matching' && stored.answers.scale && stored.answers.budget) {
       void runMatch(stored.answers);
     }
@@ -126,6 +137,29 @@ export function PodborPage() {
     delete document.documentElement.dataset.podborStep;
   }, []);
 
+  useEffect(() => {
+    if (step !== 'goals') return;
+    const businessName = answers.businessName.trim();
+    if (!businessName) return;
+    const controller = new AbortController();
+    void fetchPodborSuggestedGoals(
+      {
+        businessName,
+        categoryId: answers.categoryId,
+        categoryTitle: answers.categoryTitle,
+        customBusiness: answers.customBusiness,
+      },
+      controller.signal,
+    )
+      .then((items) => {
+        if (!controller.signal.aborted) setExtraGoals(items);
+      })
+      .catch(() => {
+        /* aborted or network: keep the base list */
+      });
+    return () => controller.abort();
+  }, [step, answers.businessName, answers.categoryId, answers.categoryTitle, answers.customBusiness]);
+
   function patch(next: Partial<PodborState>) {
     setState((prev) => ({ ...prev, ...next }));
   }
@@ -148,6 +182,7 @@ export function PodborPage() {
     setQuery('');
     setOtherDraft('');
     setEditingOther(false);
+    setExtraGoals([]);
     setCarousel(0);
     setDetail(null);
     setLead({ state: 'idle' });
@@ -158,16 +193,37 @@ export function PodborPage() {
   }
 
   function chooseBusiness(nameValue: string, categoryId: string | null, categoryTitle: string, custom: boolean) {
+    const businessName = nameValue.trim().slice(0, 120);
+    const sameBusiness =
+      answers.businessName === businessName &&
+      answers.categoryId === categoryId &&
+      answers.customBusiness === custom;
+    if (!sameBusiness) setExtraGoals([]);
     patch({
       step: 'goals',
       answers: {
         ...answers,
-        businessName: nameValue.trim().slice(0, 120),
+        businessName,
         categoryId,
         categoryTitle,
         customBusiness: custom,
+        suggestedGoals: sameBusiness ? answers.suggestedGoals : [],
       },
     });
+  }
+
+  function clearSearch() {
+    setQuery('');
+    searchRef.current?.focus();
+  }
+
+  function toggleSuggestedGoal(label: string) {
+    const has = answers.suggestedGoals.includes(label);
+    if (has) {
+      patchAnswers({ suggestedGoals: answers.suggestedGoals.filter((item) => item !== label) });
+      return;
+    }
+    patchAnswers({ suggestedGoals: sanitizeSuggestedGoals([...answers.suggestedGoals, label]) });
   }
 
   function toggleGoal(id: PodborGoalId) {
@@ -190,7 +246,7 @@ export function PodborPage() {
   }
 
   const goalsReady =
-    answers.goals.length > 0 &&
+    (answers.goals.length > 0 || answers.suggestedGoals.length > 0) &&
     (!answers.goals.includes('other') || otherDraft.trim().length > 0);
 
   async function runMatch(nextAnswers: PodborAnswers) {
@@ -201,16 +257,19 @@ export function PodborPage() {
     let items: PodborRecommendation[] = [];
     try {
       if (!nextAnswers.scale || !nextAnswers.budget) throw new Error('incomplete');
-      const result = await aiPodbor({
+      const payload = {
         businessName: nextAnswers.businessName,
         categoryId: nextAnswers.categoryId,
         categoryTitle: nextAnswers.categoryTitle,
         customBusiness: nextAnswers.customBusiness,
         goals: nextAnswers.goals,
         customGoal: nextAnswers.customGoal,
+        suggestedGoals: sanitizeSuggestedGoals(nextAnswers.suggestedGoals),
+        wishes: clipPodborWishes(nextAnswers.wishes),
         scale: nextAnswers.scale,
         budget: nextAnswers.budget,
-      });
+      };
+      const result = await aiPodbor(payload);
       items = result.items.map((item) => ({
         productId: item.productId,
         why: item.why,
@@ -266,6 +325,8 @@ export function PodborPage() {
           customBusiness: answers.customBusiness ? 'yes' : '',
           goals: answers.goals,
           customGoal: answers.customGoal,
+          suggestedGoals: sanitizeSuggestedGoals(answers.suggestedGoals),
+          wishes: clipPodborWishes(answers.wishes),
           scale: answers.scale,
           budget: answers.budget,
         }),
@@ -332,16 +393,38 @@ export function PodborPage() {
                 <section className={`podbor-business${searching ? ' is-searching' : ''}`}>
                   <h1>Какой у вас бизнес?</h1>
                   <p className="podbor-lead">Введите в поиске ваш бизнес — так мы точнее подберём решение.</p>
-                  <label className="podbor-search">
-                    <span className="sr-only">Поиск бизнеса</span>
+                  <div className="podbor-search">
+                    <label className="sr-only" htmlFor="podbor-search-input">Поиск бизнеса</label>
                     <input
+                      id="podbor-search-input"
+                      ref={searchRef}
                       value={query}
                       onChange={(event) => setQuery(event.target.value.slice(0, 120))}
                       placeholder="Например, кофейня или автосервис"
                       autoComplete="off"
+                      maxLength={120}
                       data-testid="input-podbor-search"
                     />
-                  </label>
+                    {query.length > 0 ? (
+                      <button
+                        type="button"
+                        className="podbor-search__action"
+                        onClick={clearSearch}
+                        aria-label="Очистить поиск"
+                        data-testid="button-podbor-search-clear"
+                      >
+                        <span className="podbor-search__icon" key="clear">
+                          <X size={18} />
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="podbor-search__action" aria-hidden="true">
+                        <span className="podbor-search__icon" key="search">
+                          <Search size={18} />
+                        </span>
+                      </span>
+                    )}
+                  </div>
                   <div className="podbor-scroll" hidden={!searching}>
                     {groups.map((group) => (
                       <div key={group.categoryId} className="podbor-group">
@@ -375,34 +458,8 @@ export function PodborPage() {
                   <h1>Какие задачи вам нужно решить?</h1>
                   <p className="podbor-lead">Выберите один или несколько вариантов</p>
                   <div className="podbor-scroll">
-                    {PODBOR_GOALS.map((goal) => {
+                    {PODBOR_GOALS.filter((goal) => goal.id !== 'other').map((goal) => {
                       const active = answers.goals.includes(goal.id);
-                      if (goal.id === 'other' && (editingOther || active)) {
-                        return (
-                          <label key={goal.id} className={`podbor-option podbor-option--check${active ? ' is-on' : ''}`}>
-                            <GoalIcon id={goal.id} />
-                            <input
-                              ref={otherRef}
-                              value={otherDraft}
-                              onChange={(event) => {
-                                const value = event.target.value.slice(0, 200);
-                                setOtherDraft(value);
-                                patchAnswers({ customGoal: value });
-                              }}
-                              placeholder="Опишите задачу"
-                              data-testid="input-podbor-other"
-                            />
-                            <button
-                              type="button"
-                              className={`podbor-check${active ? ' is-on' : ''}`}
-                              aria-pressed={active}
-                              onClick={() => toggleGoal('other')}
-                            >
-                              {active ? <Check size={14} /> : null}
-                            </button>
-                          </label>
-                        );
-                      }
                       return (
                         <button
                           key={goal.id}
@@ -416,6 +473,62 @@ export function PodborPage() {
                         </button>
                       );
                     })}
+                    {visibleExtraGoals.map((label) => {
+                      const active = answers.suggestedGoals.includes(label);
+                      return (
+                        <button
+                          key={`suggested-${label}`}
+                          type="button"
+                          className={`podbor-option podbor-option--check${active ? ' is-on' : ''}`}
+                          onClick={() => toggleSuggestedGoal(label)}
+                          data-testid="button-podbor-suggested-goal"
+                        >
+                          <GoalIcon id="suggested" />
+                          <span>{label}</span>
+                          <i className={`podbor-check${active ? ' is-on' : ''}`}>{active ? <Check size={14} /> : null}</i>
+                        </button>
+                      );
+                    })}
+                    {editingOther || answers.goals.includes('other') ? (
+                      <div
+                        className={`podbor-option podbor-option--check podbor-option--other${answers.goals.includes('other') ? ' is-on' : ''}`}
+                        onClick={() => otherRef.current?.focus()}
+                      >
+                        <GoalIcon id="other" />
+                        <input
+                          ref={otherRef}
+                          value={otherDraft}
+                          onChange={(event) => {
+                            const value = event.target.value.slice(0, 200);
+                            setOtherDraft(value);
+                            patchAnswers({ customGoal: value });
+                          }}
+                          placeholder="Опишите задачу"
+                          data-testid="input-podbor-other"
+                        />
+                        <button
+                          type="button"
+                          className={`podbor-check${answers.goals.includes('other') ? ' is-on' : ''}`}
+                          aria-pressed={answers.goals.includes('other')}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleGoal('other');
+                          }}
+                        >
+                          {answers.goals.includes('other') ? <Check size={14} /> : null}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="podbor-option podbor-option--check"
+                        onClick={() => toggleGoal('other')}
+                      >
+                        <GoalIcon id="other" />
+                        <span>Другое</span>
+                        <i className="podbor-check" />
+                      </button>
+                    )}
                   </div>
                 </section>
               ) : null}

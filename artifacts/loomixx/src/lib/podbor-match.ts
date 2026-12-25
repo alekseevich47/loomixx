@@ -119,7 +119,7 @@ export function matchPodbor(answers: PodborAnswers): PodborRecommendation[] {
   const scores = emptyScores();
   const ceiling = budgetCeiling(answers.budget);
   const text = normalizePodborQuery(
-    [answers.businessName, answers.categoryTitle, answers.customGoal].join(' '),
+    [answers.businessName, answers.categoryTitle, answers.customGoal, ...(answers.suggestedGoals ?? []), answers.wishes ?? ''].join(' '),
   );
 
   addWeights(scores, CATEGORY_WEIGHTS[answers.categoryId ?? ''] ?? { landing: 5, 'mini-app': 5, corporate: 4 });
