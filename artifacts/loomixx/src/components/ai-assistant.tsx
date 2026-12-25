@@ -16,7 +16,7 @@ import { ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { AiWidgets } from '@/components/ai-widgets';
 import { parseAiAnswer } from '@/lib/ai-widgets';
-import { AI_ASK_EVENT, AI_BRIEF_EVENT } from '@/lib/ai-bridge';
+import { AI_ASK_EVENT, AI_BRIEF_EVENT, AI_OPEN_EVENT } from '@/lib/ai-bridge';
 
 export const AI_PLACEHOLDERS = [
   'Здравствуйте, я Ваш AI-ассистент - Люмик.',
@@ -166,10 +166,10 @@ const BRIEF_FORM_WIDGET = JSON.stringify([
     intent: 'brief',
     title: 'Пара уточнений',
     fields: [
-      { id: 'budget', label: 'Бюджет', kind: 'select', options: ['до 30 000 ₽', '30–70 000 ₽', 'от 70 000 ₽', 'пока не знаю'] },
-      { id: 'goal', label: 'Для чего продукт', kind: 'text', placeholder: 'Заявки, продажи, имидж…' },
-      { id: 'wishes', label: 'Пожелания', kind: 'textarea', required: false },
-      { id: 'need', label: 'Что нужно', kind: 'checkboxes', options: ['Лендинг', 'Магазин', 'Корпоративный сайт', 'Веб-приложение', 'Пока не уверен'] },
+      { id: 'budget', label: 'Ваш бюджет?', kind: 'select', options: ['до 30 000 ₽', '30–70 000 ₽', 'от 70 000 ₽', 'пока не знаю'] },
+      { id: 'goal', label: 'Для чего продукт?', kind: 'text', placeholder: 'Заявки, продажи, имидж…' },
+      { id: 'wishes', label: 'Ваши пожелания?', kind: 'textarea', required: false },
+      { id: 'need', label: 'Выберите желаемый продукт', hint: '(если не знаете, отметьте «Не знаю» и пропустите выбор)', kind: 'checkboxes', options: ['Лендинг', 'Магазин', 'Корпоративный сайт', 'Веб-приложение', 'Не знаю'] },
     ],
     submitLabel: 'Отправить ответы',
   },
@@ -995,6 +995,7 @@ export function AiDock() {
   const dockRef = useRef<HTMLDivElement>(null);
   const suggestions = suggestionsForPath(location);
   const isHome = location === '/';
+  const isPodbor = location === '/podbor';
 
   useEffect(() => {
     const onAsk = (event: Event) => {
@@ -1004,8 +1005,16 @@ export function AiDock() {
       setSeedQuestion(question.trim().slice(0, 2000));
       setOpen(true);
     };
+    const onOpen = () => {
+      setHint(false);
+      setOpen(true);
+    };
     window.addEventListener(AI_ASK_EVENT, onAsk);
-    return () => window.removeEventListener(AI_ASK_EVENT, onAsk);
+    window.addEventListener(AI_OPEN_EVENT, onOpen);
+    return () => {
+      window.removeEventListener(AI_ASK_EVENT, onAsk);
+      window.removeEventListener(AI_OPEN_EVENT, onOpen);
+    };
   }, []);
 
   useEffect(() => {
@@ -1114,7 +1123,7 @@ export function AiDock() {
   return (
     <div
       ref={dockRef}
-      className={`ai-dock ai-dock--center${open ? ' is-open' : ''}${isHome ? ' ai-dock--home' : ''}`}
+      className={`ai-dock ai-dock--center${open ? ' is-open' : ''}${isHome ? ' ai-dock--home' : ''}${isPodbor ? ' ai-dock--podbor' : ''}`}
       data-testid="ai-dock"
     >
       <AnimatePresence>

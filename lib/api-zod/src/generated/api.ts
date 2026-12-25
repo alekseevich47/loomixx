@@ -38,3 +38,46 @@ export const AiChatResponse = zod.object({
 })
 
 
+/**
+ * Ranks catalog products for the service-picker questionnaire. Uses a deterministic algorithm, and DeepSeek only when the visitor entered a custom business or a custom goal. Prices and terms always come from the studio catalog, never from the model.
+ * @summary Match studio products to onboarding answers
+ */
+export const aiPodborBodyBusinessNameMax = 120;
+
+export const aiPodborBodyCategoryIdMax = 40;
+
+export const aiPodborBodyCategoryTitleMax = 80;
+
+export const aiPodborBodyGoalsMax = 6;
+
+export const aiPodborBodyCustomGoalMax = 200;
+
+
+
+export const AiPodborBody = zod.object({
+  "businessName": zod.string().min(1).max(aiPodborBodyBusinessNameMax),
+  "categoryId": zod.string().max(aiPodborBodyCategoryIdMax).nullish(),
+  "categoryTitle": zod.string().max(aiPodborBodyCategoryTitleMax).optional(),
+  "customBusiness": zod.boolean(),
+  "goals": zod.array(zod.enum(['launch', 'update', 'clients', 'automate', 'service', 'other'])).min(1).max(aiPodborBodyGoalsMax),
+  "customGoal": zod.string().max(aiPodborBodyCustomGoalMax).optional(),
+  "scale": zod.enum(['solo', 'small', 'medium', 'large']),
+  "budget": zod.enum(['under30', '30to50', '50to100', 'over100'])
+})
+
+export const aiPodborResponseItemsItemWhyMax = 400;
+
+export const aiPodborResponseItemsMax = 5;
+
+
+
+export const AiPodborResponse = zod.object({
+  "items": zod.array(zod.object({
+  "productId": zod.enum(['landing', 'corporate', 'shop', 'mini-app', 'android', 'web-crm', 'ai-bot', 'support']),
+  "why": zod.string().min(1).max(aiPodborResponseItemsItemWhyMax),
+  "score": zod.number().optional()
+})).min(1).max(aiPodborResponseItemsMax),
+  "source": zod.enum(['deepseek', 'algorithm'])
+})
+
+

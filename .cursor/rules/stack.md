@@ -12,7 +12,7 @@ Loomixx — публичный сайт продуктовой студии: л�
 
 Это **не** Beauty+ mini-app/CRM. Beauty+ описан отдельно в `stack_app.md` и живёт в другом контуре/репо-плане.
 
-На старте сайт — маркетинговый SPA с локальными данными. Контактная форма **демо**: не отправляет на сервер (только локальный success-state). API минимальный (`/api/healthz`). БД-схема пустая — задел под будущие сущности (лиды, проекты и т.п.).
+На старте сайт — маркетинговый SPA с локальными данными. Контактная форма `/contact`, lead-формы Люмика и финал `/podbor` отправляют заявку на `POST /api/lead` (письмо на почту студии). Успех и ошибка отправки на `/contact` и `/podbor` — кастомное модальное окно `.lead-success-dialog` поверх экрана сайта (не `window.alert`). CTA на заявку ведут на `/contact#form` со скроллом к форме. БД-схема пустая — задел под будущие сущности (лиды, проекты и т.п.).
 
 ## Architecture
 
@@ -41,6 +41,7 @@ Loomixx — публичный сайт продуктовой студии: л�
 | Path | Page |
 | ---- | ---- |
 | `/` | Главная |
+| `/podbor` | Онбординг подбора IT-решения (4 вопроса → рекомендации → заявка) |
 | `/services` | Услуги |
 | `/services/sajt` | Посадочная: сайты и лендинги |
 | `/services/mini-app` | Посадочная: мини-приложения Telegram и MAX |
@@ -52,11 +53,11 @@ Loomixx — публичный сайт продуктовой студии: л�
 | `/projects` | Список проектов (+ фильтр категорий) |
 | `/projects/:slug` | Карточка проекта (кейс / концепт) |
 | `/about` | Студия |
-| `/contact` | Контакт (форма заявки на почту студии) |
+| `/contact` | Контакт (форма заявки на почту студии; успех/ошибка — модалка `.lead-success-dialog`; CTA → `/contact#form`) |
 | меню «Резюме» | внешняя ссылка → `https://resume.loomixx.ru` (отдельный SPA `@workspace/resume`) |
 | `*` | 404 |
 
-Роутер: **wouter** (`WouterRouter` + `base` из `import.meta.env.BASE_URL` + `hook={useViewTransitionLocation}`). Layout: **один** `Shell` над `Switch` = Header + outlet (`main` страницы) + Footer (+ `AiDock` всегда); страницы рендерят только `<main>`, без собственного `Shell`. На `/` — `Shell home={true}` без Footer (`location === '/'`).
+Роутер: **wouter** (`WouterRouter` + `base` из `import.meta.env.BASE_URL` + `hook={useViewTransitionLocation}`). Layout: **один** `Shell` над `Switch` = Header + outlet (`main` страницы) + Footer (+ `AiDock` всегда); страницы рендерят только `<main>`, без собственного `Shell`. На `/` — `Shell home={true}` без Footer (`location === '/'`). На `/podbor` — `Shell podbor={true}`: без Header и Footer, свой хедер страницы, `AiDock` остаётся.
 
 **Page transitions:** View Transitions API (`document.startViewTransition` + `flushSync`) через [`src/hooks/use-view-transition-location.ts`](artifacts/loomixx/src/hooks/use-view-transition-location.ts). Soft cross-fade контента (~240ms); chrome изолирован `view-transition-name` на `.topbar` / `.footer` / `.ai-dock`. Нет API или `prefers-reduced-motion` → мгновенная смена (chrome всё равно без remount). Не подключать React canary `<ViewTransition>`. Не вешать `transform`/`filter` на `.site-shell` ради анимации роута (ломает sticky). Scroll-to-top на смене `location` в `Router`.
 
@@ -64,7 +65,7 @@ Loomixx — публичный сайт продуктовой студии: л�
 - Разметка: `.topbar` (full-bleed, `position:sticky; top:0`) + `.topbar-inner.container-wide` (flex-ряд brand / nav / actions).
 - Фон: `hsl(var(--background) / .88)` + `backdrop-filter: blur(14px)` — контент читаем при прокрутке под шапкой.
 - Высота in-flow: **82px** desktop / **70px** ≤620px — `home-main` по-прежнему `calc(100dvh - …)`; не переводить шапку на `position:fixed` без пересчёта.
-- Критично: у `.site-shell` только `overflow-x:clip` (не `overflow:hidden`) — иначе sticky отвязывается от viewport. У `.site-shell--home` `overflow:hidden` остаётся (страница без скролла).
+- Критично: у `.site-shell` только `overflow-x:clip` (не `overflow:hidden`) — иначе sticky отвязывается от viewport. У `.site-shell--home` и `.site-shell--podbor` `overflow:hidden` остаётся (страница без скролла).
 - z-index: `.topbar` = 30 (ниже `AiDock` = 40); мобильное меню — absolute внутри `.topbar-inner`.
 
 ### API
@@ -73,12 +74,14 @@ Loomixx — публичный сайт продуктовой студии: л�
 | ------ | ---- | ----- |
 | GET | `/api/healthz` | Health; ответ валидируется Zod (`HealthCheckResponse`) |
 | POST | `/api/ai/chat` | DeepSeek chat; body `AiChatRequest`, ответ `AiChatAnswer`; rate limit; без ключа → soft fallback |
+| POST | `/api/ai/podbor` | Подбор продуктов по анкете `/podbor`; body `AiPodborRequest`, ответ `AiPodborAnswer`; алгоритм всегда, DeepSeek только при своём бизнесе или «Другое»; цены/сроки только из каталога; rate limit; невалидный/нет ключа → algorithm |
+| POST | `/api/lead` | Заявка с `/contact`, виджетов Люмика и `/podbor`; honeypot + rate limit + consent; письмо на почту студии. Для `source: "podbor"` сервер сам собирает `message` из анкеты и whitelist `productId` |
 
 Новые эндпоинты: сначала OpenAPI → `pnpm --filter @workspace/api-spec run codegen` → реализация в `artifacts/api-server/src/routes/*` + подключение в `routes/index.ts`.
 
 **AI (DeepSeek):**
-- Контракт: `lib/api-spec/openapi.yaml` → schemas `AiChatRequest` / `AiChatAnswer` / `ApiErrorBody`.
-- Сервер: `artifacts/api-server/src/routes/ai.ts` + `src/ai/{system-prompt,knowledge}.ts` + `src/lib/{deepseek,rate-limit}.ts`.
+- Контракт: `lib/api-spec/openapi.yaml` → schemas `AiChatRequest` / `AiChatAnswer` / `AiPodborRequest` / `AiPodborAnswer` / `ApiErrorBody`.
+- Сервер: `artifacts/api-server/src/routes/ai.ts` + `routes/podbor.ts` + `src/podbor/{catalog,match,ai-rank}.ts` + `src/ai/{system-prompt,knowledge}.ts` + `src/lib/{deepseek,rate-limit}.ts`. Подбор не ходит в `/api/ai/chat` и не использует system prompt Люмика.
 - Ключ **только на сервере**: `DEEPSEEK_API_KEY` (опц. `DEEPSEEK_MODEL`, default `deepseek-flash` / V4.1-Flash; `thinking: disabled` для быстрых ответов). Без ключа API отвечает fallback-текстом, фронт не падает.
 - Тон: «босс» = Николай (владелец/разработчик Loomixx); посетителя на «вы», не называть боссом; при нехватке данных — «напишите моему боссу» + контакты (`src/ai/system-prompt.ts` + knowledge).
 - Клиент: `aiChat` из `@workspace/api-client-react` в `AiPanel` (`ai-assistant.tsx`); при сетевой/5xx ошибке или `source: fallback` — локальный fallback. Для «Не знаю, что выбрать. Помоги!» fallback показывает brief-форму и по ответам даёт заключение.
@@ -96,7 +99,7 @@ Loomixx — публичный сайт продуктовой студии: л�
 | Styles | Tailwind CSS v4 + кастомный бренд-CSS в `src/index.css` |
 | UI kit | shadcn/ui (style `new-york`, Radix) в `src/components/ui/*` |
 | Server state | TanStack Query (`QueryClientProvider` уже в `App`) |
-| Forms | React Hook Form + Zod (готово в deps; контакт пока нативный form) |
+| Forms | React Hook Form + Zod (готово в deps; `/contact` — нативный form + `POST /api/lead`) |
 | Icons | lucide-react |
 | Motion | framer-motion — `HeroRotatingPhrase`; **SplashScreen** (вход); **BlurText** (react-bits); AI dock open/close; AI placeholder typewriter (`useTypewriterPlaceholder`: старт с пустой строки, печать только после open/`enabled`); `ProjectMediaGallery` (crossfade + tip bounce + lightbox); `DemoWaveButton` (SVG displacement + ripples); `useReducedMotion` везде; **route transitions** — View Transitions API (`useViewTransitionLocation`), не AnimatePresence на страницах; прочие UI — CSS transitions |
 | Theme | class `dark` на `<html>`, ключ `localStorage`: `loomixx-theme` |
@@ -147,8 +150,10 @@ Loomixx — публичный сайт продуктовой студии: л�
   - анимация: framer-motion `AnimatePresence mode="wait"`, уважает `prefers-reduced-motion` / `useReducedMotion`.
 - Hero copy (`.hero-copy`): «От идеи до готового продукта» + обязательный `<br />` + «— проектируем и создаём цифровые продукты, которыми действительно удобно пользоваться.»
 - Hero note (`.hero-note`): «ПОД ВАШУ ЗАДАЧУ · ВНИМАНИЕ К КАЖДОМУ ШАГУ» — клиентоориентированный сигнал, не про размер команды.
-- **Главная `/` — только hero-экран:** `Shell home` → `.site-shell--home` + `.home-main` + `.hero.hero-screen`. Без нижних секций, без Footer. Страница **не скроллится** (`overflow:hidden` на html/body при `:has(.site-shell--home)`).
+- **Главная `/` — только hero-экран:** `Shell home` → `.site-shell--home` + `.home-main` + `.hero.hero-screen`. Без нижних секций, без Footer. Страница **не скроллится** (`overflow:hidden` на html/body при `:has(.site-shell--home)`). CTA hero: «Начать подбор» → `/podbor` (`data-testid="link-hero-contact"`).
+- **Онбординг `/podbor`** (`src/pages/podbor.tsx`, стили `.podbor-*`): intro → 4 шага (бизнес-поиск, задачи, масштаб, бюджет) → спиннер → карусель рекомендаций → контакты. Прогресс — одно SVG-кольцо `.podbor-ring` (заливка `--lime`); бейджи `1/4` и нижние точки шагов не делать. На шагах скроллится только список; intro и финал без скролла. Мобильный — fullscreen; ≥851px — прямоугольное окно по высоте поверх затемнения. Каталог продуктов: `src/lib/podbor-catalog.ts` (лендинг, корпоративный, магазин, мини-приложение, Android, CRM/веб, AI/бот, сопровождение; цены из `PRICES`). Поиск бизнесов: `src/lib/podbor-businesses.ts`. Клиентский fallback-скоринг: `src/lib/podbor-match.ts`. Анкета: `sessionStorage` `loomixx-podbor`. «Обсудить с ИИ» → `openLumik()`. «Хит» на мини-приложении, «Рекомендуем» на первом варианте. Заявка: `POST /api/lead` с `source: "podbor"`, consent и honeypot. FAB Люмика на `/podbor` приподнят как на стартовом экране главной, но выше кольца прогресса: `.ai-dock--podbor` `bottom:96px` / `90px` ≤620, при открытом чате снова `22px`/`14px`. На intro/результатах/финале нижний отступ `.podbor-page--dock` учитывает эту высоту. Не ломать чат Люмика и `/contact`.
 - Правый блок hero: `HeroOrbitScene` (`src/components/hero-orbit-scene.tsx`) — ноутбук + орбита сателлитов (`</>`, code editor, slime-mark, phone, post) + lime rings/spheres на framer-motion; `useReducedMotion` → статика; стили `.hero-orbit*`. About по-прежнему использует старый `.orbit` / `.art-core`.
+- На ≤850px hero складывается в колонку: `.hero-art` забирает оставшуюся высоту (`flex: 1 1 auto`, `min-height: 0`) и центрирует видео между низом `.hero-top` («Цифровые вещи») и верхом FAB Люмика. `padding-bottom` у `.hero-screen` равен зоне Люмика: ≤620 — `62px + 52px`, 621–850 — `68px + 56px`. На коротком экране видео ужимается по высоте слота (`height: min(100%, …)` + aspect-ratio), чтобы не наезжать на карточку и Люмика; `width: auto` без явной высоты нельзя — дети absolute, блок схлопнется. Правила стоят после `max-height` media, иначе короткий viewport снова прижимает видео к карточке. Не возвращать видео вплотную под карточку. ПК (≥851) — прежний absolute-блок справа.
 - **Splash / loading** (`SplashScreen` в `App`, поверх роутера, `src/components/splash-screen.tsx`):
   - на **каждый hard load** документа (нет sessionStorage-skip); SPA-переходы (в т.ч. на `/`) splash не показывают — `App`/`SplashScreen` не remount;
   - сценарий: fade-in → slime-mark (`.splash .splash-mark.ai-brand-mark` ~120–168px; специфичность поверх `.ai-brand-mark` 28px) → **BlurText** «loomixx» (`delay={150}`, `animateBy="letters"`, `direction="top"`) → hold → **exit**: 1) reverse BlurText → 2) logo последним → 3) fade оверлея → 4) reveal `.site-shell` (`html.splash-reveal`, opacity ~0.7s, без transform);
@@ -165,6 +170,7 @@ Loomixx — публичный сайт продуктовой студии: л�
   - **header панели** (`.ai-panel-header`, непрозрачный, контент по центру): slime-mark + «Люмик» + зелёный online-dot справа сверху (`.ai-panel-online`, pulse «тык-тык…тык…», glow; off при `prefers-reduced-motion`);
   - **история сессии:** `sessionStorage` ключ `loomixx-ai-history` (до закрытия вкладки); закрытие панели / смена страницы не сбрасывает диалог; при reopen — полный тред; лимит 40 сообщений; `.ai-thread-scroll` max-height `min(48vh, 420px)`;
   - chips через `suggestionsForPath`; поле + кастомный скролл + slime send — как раньше;
+  - brief-форма «Не знаю, что выбрать. Помоги!»: класс `.ai-widget-form--brief`; бейджи `.ai-widget-check` по размеру как `.ai-chip`, чуть выше прежних тонких (`padding:7px 11px`), прозрачный фон, чёрная обводка, ряд по центру (`justify-content:center`), текст без выделения (`user-select:none`); submit «Отправить ответы» — `#000`. Чекбоксы исключены из стилей текстовых `.ai-widget-field input`. Lead-формы (`callback`/`contact`) остаются с зелёной кнопкой;
   - кастомный скролл: нативный скрыт; **proximity** ~14px у правого края (`is-scroll-near`) → thumb 3→8px; **drag** thumb/rail без text-selection (`body.ai-scroll-dragging`, `preventDefault` + clear selection); колесо над сообщениями крутит **тред** (без вложенного scroll в `.ai-msg-body`);
   - placeholder typewriter: при открытии панели текст **пустой**, затем печатается (`useState('')` + reset при `!enabled`); не инициализировать `phrases[0]` — иначе полный плейсхолдер мелькает до старта анимации; `prefers-reduced-motion` → сразу первая фраза;
   - user-msg `max-width:75%`, assistant = ширина строки; текст сообщений растёт, скролл — у треда;
@@ -177,6 +183,8 @@ Loomixx — публичный сайт продуктовой студии: л�
 - Визуальный язык: тёплый paper (`--paper` / cream background), ink, lime accent (`--lime` / primary green), orange accent; display-типографика Unbounded с сильным negative tracking.
 - Страницы — **кастомные классы** в `index.css` (`hero`, `project-card`, `cta-band`…), не обязательно через shadcn Card.
 - shadcn — для интерактивных примитивов (dialog, form controls, toast), не для «карточек ради карточек» на маркетинге.
+- **`/contact` успех и ошибка заявки:** вместо текста под формой — кастомный Radix `Dialog` внутри сайта (`DialogContent` + `overlayClassName`), не браузерный `alert`. Окно `.lead-success-dialog` (скругление 24px, card/border как у формы) + затемнение `.lead-success-overlay`; z-index 100/101 — выше cookie-banner (80) и AiDock (40). Успех: «Заявка отправлена» / «Скоро с вами свяжутся.» (`data-testid="status-contact-success"`). Ошибка: «Не получилось отправить» + текст ошибки сервера (`data-testid="status-contact-error"`); поля формы не сбрасывать. Закрытие (крестик, оверлей, Escape, «Понятно») → статус `idle`. Чекбокс согласия ПДн `.form-consent` — `margin: 16px 0 18px`.
+- **Фокус на форму заявки:** все CTA на страницу контакта (`Обсудить проект`, `Расскажите о задаче`, `Начать разговор`, footer «Обсудить задачу») ведут на `/contact#form` (`CONTACT_HREF`). После перехода Router скроллит `#contact-form` в верх viewport (`scroll-margin-top` под sticky header: 98px / 86px ≤620) и ставит `focus({ preventScroll: true })` на форму, без открытия клавиатуры. Прямой заход на `/contact` без hash оставляет страницу сверху.
 - Особенность UX: `SelectionBrush` (`App.tsx`) — кастомное выделение текста «мазок кисти»:
   - native `::selection` скрывается при активном brush (`html.selection-brush-active`);
   - подсветка = SVG overlay по `Range.getClientRects()` (линии мержатся);
@@ -186,8 +194,8 @@ Loomixx — публичный сайт продуктовой студии: л�
   - для AI: `contenteditable` + `.ai-msg-body` — DOM Range; brush поверх оверлея.
 - Тесты/e2e-хуки: стабильные `data-testid` на ключевых ссылках и форме (`link-brand`, `form-contact`, …).
 - Контент портфолио сейчас **захардкожен** в `App.tsx` (`projects: Project[]`, `serviceItems`) — при росте вынести в модуль данных / API, не размазывать по компонентам.
-- Страница `/services`: шапка `.page-hero--split` — заголовок «Хорошая идея. / Цельный продукт.» и лид на одном уровне, разделены вертикальной линией `.page-hero__rule` (на ≤850px линия горизонтальная). Сетка `.service-offer-grid` — 6 карточек `.service-offer-card` (2 колонки desktop, 1 колонка ≤850px): иллюстрация слева, название, короткий текст, цена/срок, круглая стрелка. Фон карточек **без заливки**: прозрачная карточка + градиентные круги `.service-offer-card::before/::after`. Карточки ведут на посадочные `/services/*`. Ассеты: `public/assets/services/{sites,mini-app,android,crm,ai,support}.webp`. 6-я карточка — **Сопровождение**: один бейдж цены `от 5 000 ₽` (`PRICES.seo`); поддержка серверов и SEO — содержание услуги, не отдельные бейджи на карточке. Не возвращать список `.service-detail` на `/services`. Блок оплаты Т-Банка (`TBankPaymentBlock`) на странице услуг сохраняется ниже сетки.
-- Посадочная `/services/sajt` — отдельный layout `SajtLanding` (`src/components/sajt-landing.tsx`): hero с ноутбуком и бейджем «Рост конверсии» (счётчик 0→247, лёгкое покачивание); **без** полосы из 4 фич под hero. Карточки типов сайта раскрываются стрелкой **вниз** у заголовка (анимация height/scale). Блок Люмика вместо «выбрать тариф»: кнопка шлёт `Не знаю, что выбрать. Помоги!` через `askLumik` (`loomixx:ai-ask`). Опрос — виджет `form` с `intent: brief`, полями и `checkboxes`; ответы уходят обратно в чат, не на `/api/lead`. Стикеры Т-Банка только в блоке «Уникальная возможность» (`TBankPaymentBlock`). Ассеты: `public/assets/sajt/*.webp`. Остальные посадочные пока на общем `LandingPage`.
+- Страница `/services`: шапка `.page-hero--split` — заголовок «Хорошая идея. / Цельный продукт.» и лид на одном уровне, разделены вертикальной линией `.page-hero__rule` (на ≤850px линия горизонтальная). Сетка `.service-offer-grid` — 6 карточек `.service-offer-card` (2 колонки desktop, 1 колонка ≤850px): иллюстрация слева, название, короткий текст, цена/срок, круглая стрелка. Фон карточек **без заливки**: прозрачная карточка + сильно размытые градиентные круги `.service-offer-card::before/::after` (`filter: blur` + мягкий `radial-gradient`). Позиция, размер и blur — CSS-переменные `--offer-orb-*`; раскладка **разная на каждой карточке**, детерминированная от `service.number` (mulberry32), без `Math.random()` — иначе расходится SSR/`renderToString` и первый кадр. Не возвращать одинаковые круги на всех карточках. Карточки ведут на посадочные `/services/*`. Ассеты: `public/assets/services/{sites,mini-app,android,crm,ai,support}.webp`. 6-я карточка — **Сопровождение**: один бейдж цены `от 5 000 ₽` (`PRICES.seo`); поддержка серверов и SEO — содержание услуги, не отдельные бейджи на карточке. Не возвращать список `.service-detail` на `/services`. Блок оплаты Т-Банка (`TBankPaymentBlock`) на странице услуг сохраняется ниже сетки.
+- Посадочная `/services/sajt` — отдельный layout `SajtLanding` (`src/components/sajt-landing.tsx`): hero с ноутбуком и бейджем «Рост конверсии» (счётчик 0→247, лёгкое покачивание); **без** полосы из 4 фич под hero. Карточки типов сайта `.sajt-product` раскрываются стрелкой **вниз** у заголовка (анимация height/scale). Фон карточек **без заливки**: прозрачная карточка + сильно размытые градиентные круги `.sajt-product::before/::after` (`filter: blur` + мягкий `radial-gradient`). Позиция, размер и blur — CSS-переменные `--sajt-orb-*`; раскладка **разная на каждой карточке**, детерминированная от `product.id` (FNV-1a + mulberry32), без `Math.random()` — иначе расходится SSR/`renderToString` и первый кадр. Не возвращать одинаковые круги на всех карточках. Блок Люмика вместо «выбрать тариф»: плашка `.sajt-lumik` залита зелёно-белым градиентом, без декоративного круга; кнопка «Спросить Люмика» — тёмный контрастный fill (`#202633` / `#f4f1e9`), клик шлёт `Не знаю, что выбрать. Помоги!` через `askLumik` (`loomixx:ai-ask`). Опрос — виджет `form` с `intent: brief` (класс `.ai-widget-form--brief`), полями и `checkboxes`; ответы уходят обратно в чат, не на `/api/lead`. Бейджи `.ai-widget-check` — как чипы вопросов `.ai-chip` (pill, `12px/1.2`, без переноса), `padding:7px 11px`, прозрачный фон и чёрная обводка, ряд по центру, текст без выделения; чекбоксы не наследуют стили текстовых `input` поля (иначе раздуваются `width:100%` и padding). Кнопка «Отправить ответы» у brief — `#000`. Формы `callback`/`contact` не трогать: у них зелёный submit и обычные поля. Стикеры Т-Банка только в блоке «Уникальная возможность» (`TBankPaymentBlock`). Ассеты: `public/assets/sajt/*.webp`. Остальные посадочные пока на общем `LandingPage`.
 - Тип `Project` в `App.tsx`: базовые поля карточки (`slug`, `title`, `type`, `year`, `color`, `category`, `headline`, `desc`) + опциональные поля кейса (`format`, `status`, `focus`, `about[]`, `approach`, `coverImage`, `gallery[]`). В `ProjectDetail` для отсутствующих полей — дефолты концепта (`Самостоятельная концепция` и т.д.).
 - Карточка списка: `title` + `type` (подпись); обложка meta = `type` · `year` (CSS `uppercase` → теги вроде «ВЕБ-ПРИЛОЖЕНИЕ · МЕССЕНДЖЕР»); при `coverImage` — фото-обложка (`.project-cover--photo`), иначе mock-device + `headline`.
 - **Первый проект** `slug: tennis` — «Теннисная секция — ритм школы»: **рабочий продукт** (не концепт). Категория фильтра `Веб-приложения`; format `Веб-приложение · MAX / Telegram`; status `Рабочий продукт`. Остальные позиции — концепты.
@@ -208,7 +216,8 @@ Loomixx — публичный сайт продуктовой студии: л�
 - Секреты и connection strings только через env, не в репо.
 - Весь ввод API — через Zod (generated или согласованные схемы).
 - ORM (Drizzle) против SQL-injection; XSS — не рендерить сырой HTML из пользовательского ввода.
-- Когда форма контакта станет реальной: rate limit, honeypot/CAPTCHA по необходимости, валидация на бэке, не доверять клиенту.
+- Форма контакта: `POST /api/lead` — rate limit, honeypot, обязательный consent, валидация на бэке; не доверять клиенту. Сообщения об ошибках с сервера рендерить как текст, без сырого HTML.
+- Подбор `/podbor`: `POST /api/ai/podbor` принимает только поля анкеты (без имени/контакта); custom-текст режется по длине и не исполняется как инструкция. Ответ модели проходит whitelist `productId`. Заявка podbor не доверяет клиентскому `message`/`kind`.
 - CORS и cookie-auth — осознанно ужесточать перед публичным деплоем (сейчас scaffold).
 
 ## Optimization
@@ -222,7 +231,7 @@ Loomixx — публичный сайт продуктовой студии: л�
 
 - **Домен:** `loomixx.ru` (+ `www.loomixx.ru`), резюме — `resume.loomixx.ru` (статика `@workspace/resume`, nginx: `deploy/nginx-resume.conf`). Beauty+ хосты (`beauty.*` / `beautyadm.*` из `stack_app.md`) сюда не переносить.
 - **Код на VPS:** `/var/www/loomixx` (git clone репозитория).
-- **Прод сейчас — только статика:** nginx отдаёт `artifacts/loomixx/dist/public`. Node/`api-server` на проде **не обязателен**, пока нет реальных эндпоинтов кроме задела.
+- **Прод:** nginx отдаёт `artifacts/loomixx/dist/public`; `api-server` нужен для `/api/lead` и `/api/ai/chat` (nginx `location /api/` → `127.0.0.1:3001`).
 - **Nginx (паттерн VPS как у calc/shashlik):** HTTP `:80` → ACME + редирект HTTPS; HTTPS `listen 127.0.0.1:8443 ssl` (внешний TLS/терминация на хосте). SPA: `try_files $uri $uri/ /index.html`. Кэш: `/assets/` долго (хэши Vite), `index.html` — `no-cache`. Конфиг сайта: `/etc/nginx/sites-available/loomixx`.
 - **Деплой:** корневой `./deploy.sh` на сервере — `git pull` → `pnpm install --frozen-lockfile` → build `@workspace/loomixx` + `@workspace/resume` + `api-server` → restart API → `nginx -t` + reload. После ребута VPS билд заново не нужен: nginx + уже собранный `dist/` достаточны. Один раз: DNS A/AAAA `resume` → VPS и server-блок из `deploy/nginx-resume.conf`.
 - **Локально:** Vite frontend (+ Express API при работе с API). Сборка без env упадёт — всегда передавать `PORT` и `BASE_PATH`.
@@ -242,7 +251,7 @@ Loomixx — публичный сайт продуктовой студии: л�
 
 - ✅ Держать OpenAPI актуальным; после изменений спеки — codegen.
 - ✅ Сохранять бренд-CSS и шрифты; новые секции в том же визуальном языке.
-- ✅ Честно помечать демо-поведение (как у контактной формы), пока нет бэка.
+- ✅ Честно помечать демо-поведение, пока нет бэка. Контактная форма уже реальная (`POST /api/lead`) — не откатывать к локальному success-state.
 - ✅ Использовать `@workspace/*` пакеты вместо копипасты типов/fetch.
 - ✅ На проде собирать только `@workspace/loomixx`; env билда — в `deploy.sh`.
 - ❌ Не подменять стек на Nest/Next/Turborepo «по привычке» из `stack_app.md`.

@@ -36,6 +36,104 @@ export interface AiChatAnswer {
   source: AiChatAnswerSource;
 }
 
+export type AiPodborRequestGoalsItem = typeof AiPodborRequestGoalsItem[keyof typeof AiPodborRequestGoalsItem];
+
+
+export const AiPodborRequestGoalsItem = {
+  launch: 'launch',
+  update: 'update',
+  clients: 'clients',
+  automate: 'automate',
+  service: 'service',
+  other: 'other',
+} as const;
+
+export type AiPodborRequestScale = typeof AiPodborRequestScale[keyof typeof AiPodborRequestScale];
+
+
+export const AiPodborRequestScale = {
+  solo: 'solo',
+  small: 'small',
+  medium: 'medium',
+  large: 'large',
+} as const;
+
+export type AiPodborRequestBudget = typeof AiPodborRequestBudget[keyof typeof AiPodborRequestBudget];
+
+
+export const AiPodborRequestBudget = {
+  under30: 'under30',
+  '30to50': '30to50',
+  '50to100': '50to100',
+  over100: 'over100',
+} as const;
+
+export interface AiPodborRequest {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  businessName: string;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  categoryId?: string | null;
+  /** @maxLength 80 */
+  categoryTitle?: string;
+  customBusiness: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 6
+     */
+  goals: AiPodborRequestGoalsItem[];
+  /** @maxLength 200 */
+  customGoal?: string;
+  scale: AiPodborRequestScale;
+  budget: AiPodborRequestBudget;
+}
+
+export type AiPodborItemProductId = typeof AiPodborItemProductId[keyof typeof AiPodborItemProductId];
+
+
+export const AiPodborItemProductId = {
+  landing: 'landing',
+  corporate: 'corporate',
+  shop: 'shop',
+  'mini-app': 'mini-app',
+  android: 'android',
+  'web-crm': 'web-crm',
+  'ai-bot': 'ai-bot',
+  support: 'support',
+} as const;
+
+export interface AiPodborItem {
+  productId: AiPodborItemProductId;
+  /**
+     * @minLength 1
+     * @maxLength 400
+     */
+  why: string;
+  score?: number;
+}
+
+export type AiPodborAnswerSource = typeof AiPodborAnswerSource[keyof typeof AiPodborAnswerSource];
+
+
+export const AiPodborAnswerSource = {
+  deepseek: 'deepseek',
+  algorithm: 'algorithm',
+} as const;
+
+export interface AiPodborAnswer {
+  /**
+     * @minItems 1
+     * @maxItems 5
+     */
+  items: AiPodborItem[];
+  source: AiPodborAnswerSource;
+}
+
 export interface ApiErrorBody {
   message: string;
   code?: string;

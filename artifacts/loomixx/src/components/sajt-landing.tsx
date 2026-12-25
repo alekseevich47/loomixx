@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Link } from 'wouter';
@@ -9,6 +9,61 @@ import { PRICES, type Landing } from '@/landings';
 
 const ASSET_BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 const EASE = [0.22, 1, 0.36, 1] as const;
+
+type SajtOrbVars = CSSProperties & Record<`--sajt-orb-${string}`, string>;
+
+function hashSeed(value: string) {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function mulberry32(seed: number) {
+  let t = seed >>> 0;
+  return () => {
+    t += 0x6D2B79F5;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleWith<T>(items: T[], rand: () => number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/** Стабильная «случайная» раскладка: одинакова на SSR и клиенте, разная у каждой карточки. */
+function sajtProductOrbStyle(id: string): SajtOrbVars {
+  const rand = mulberry32(0x9e3779b9 ^ hashSeed(id));
+  const lerp = (min: number, max: number) => min + rand() * (max - min);
+  const zones = shuffleWith([
+    { left: () => lerp(-26, 4), top: () => lerp(-30, 6) },
+    { left: () => lerp(54, 82), top: () => lerp(-28, 8) },
+    { left: () => lerp(-24, 6), top: () => lerp(52, 78) },
+    { left: () => lerp(52, 80), top: () => lerp(50, 76) },
+    { left: () => lerp(22, 48), top: () => lerp(-26, 4) },
+    { left: () => lerp(18, 50), top: () => lerp(54, 80) },
+  ], rand);
+  const [a, b] = zones;
+  return {
+    '--sajt-orb-a-left': `${a.left().toFixed(1)}%`,
+    '--sajt-orb-a-top': `${a.top().toFixed(1)}%`,
+    '--sajt-orb-a-size': `${Math.round(lerp(168, 228))}px`,
+    '--sajt-orb-a-blur': `${Math.round(lerp(34, 48))}px`,
+    '--sajt-orb-b-left': `${b.left().toFixed(1)}%`,
+    '--sajt-orb-b-top': `${b.top().toFixed(1)}%`,
+    '--sajt-orb-b-size': `${Math.round(lerp(142, 198))}px`,
+    '--sajt-orb-b-blur': `${Math.round(lerp(32, 46))}px`,
+  };
+}
 
 const PRODUCTS = [
   {
@@ -143,7 +198,7 @@ function ProductCard({
 }) {
   const reduceMotion = useReducedMotion();
   return (
-    <article className={`sajt-product${open ? ' is-open' : ''}`}>
+    <article className={`sajt-product${open ? ' is-open' : ''}`} style={sajtProductOrbStyle(product.id)}>
       <div className="sajt-product__art">
         <img src={`${ASSET_BASE}${product.image}`} alt={product.imageAlt} width={493} height={326} loading="lazy" decoding="async" />
       </div>
@@ -271,7 +326,7 @@ export function SajtLanding({
           <h1>Сайты и<br /><em>лендинги</em></h1>
           <p className="page-lead">Современные сайты, которые привлекают клиентов, продают и развивают ваш бизнес.</p>
           <div className="sajt-hero__actions">
-            <Link href="/contact" className="hero-cta">Обсудить проект <ArrowUpRight size={16} /></Link>
+            <Link href="/contact#form" className="hero-cta">Обсудить проект <ArrowUpRight size={16} /></Link>
           </div>
         </div>
         <div className="sajt-hero__art">
@@ -348,7 +403,7 @@ export function SajtLanding({
 
       {relatedSlot}
 
-      <div className="landing-section"><div className="cta-band"><div><h2>Есть мысль, которой пора стать продуктом?</h2><p>Расскажите, что хотите изменить. Начнём с короткого разговора о вашей задаче.</p></div><Link href="/contact" className="hero-cta" data-testid="link-cta-contact">Начать разговор <ArrowUpRight size={16} /></Link></div></div>
+      <div className="landing-section"><div className="cta-band"><div><h2>Есть мысль, которой пора стать продуктом?</h2><p>Расскажите, что хотите изменить. Начнём с короткого разговора о вашей задаче.</p></div><Link href="/contact#form" className="hero-cta" data-testid="link-cta-contact">Начать разговор <ArrowUpRight size={16} /></Link></div></div>
     </main>
   );
 }

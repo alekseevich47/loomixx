@@ -76,3 +76,60 @@ export async function askDeepseek(params: {
     clearTimeout(timeout);
   }
 }
+
+export async function askDeepseekJson(params: {
+  system: string;
+  user: string;
+  timeoutMs?: number;
+}): Promise<DeepseekChatResult> {
+  const apiKey = process.env["DEEPSEEK_API_KEY"]?.trim();
+  if (!apiKey) {
+    return { ok: false, reason: "missing_key" };
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), params.timeoutMs ?? 20_000);
+
+  try {
+    const response = await fetch(DEEPSEEK_URL, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: getModel(),
+        temperature: 0.2,
+        max_tokens: 900,
+        thinking: { type: "disabled" },
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: params.system },
+          { role: "user", content: params.user },
+        ],
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      logger.warn(
+        { status: response.status, body: body.slice(0, 400) },
+        "DeepSeek JSON request failed",
+      );
+      return { ok: false, reason: "upstream" };
+    }
+
+    const data = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const answer = data.choices?.[0]?.message?.content?.trim();
+    if (!answer) return { ok: false, reason: "empty" };
+    return { ok: true, answer };
+  } catch (err) {
+    logger.warn({ err }, "DeepSeek JSON request error");
+    return { ok: false, reason: "upstream" };
+  } finally {
+    clearTimeout(timeout);
+  }
+}

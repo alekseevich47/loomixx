@@ -27,6 +27,7 @@ export type AiFormFieldKind = 'text' | 'tel' | 'email' | 'textarea' | 'select' |
 export type AiFormField = {
   id: string;
   label: string;
+  hint?: string;
   kind: AiFormFieldKind;
   placeholder?: string;
   required?: boolean;
@@ -104,6 +105,8 @@ function sanitizeField(raw: unknown): AiFormField | null {
   };
   const placeholder = asString(row.placeholder, 120);
   if (placeholder) field.placeholder = placeholder;
+  const hint = asString(row.hint, 140);
+  if (hint) field.hint = hint;
   if ((kindRaw === 'select' || kindRaw === 'checkboxes') && Array.isArray(row.options)) {
     field.options = row.options
       .filter((item): item is string => typeof item === 'string')

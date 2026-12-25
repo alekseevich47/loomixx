@@ -43,4 +43,73 @@ export declare const AiChatResponse: zod.ZodObject<{
     answer: string;
     source: "deepseek" | "fallback";
 }>;
+/**
+ * Ranks catalog products for the service-picker questionnaire. Uses a deterministic algorithm, and DeepSeek only when the visitor entered a custom business or a custom goal. Prices and terms always come from the studio catalog, never from the model.
+ * @summary Match studio products to onboarding answers
+ */
+export declare const aiPodborBodyBusinessNameMax = 120;
+export declare const aiPodborBodyCategoryIdMax = 40;
+export declare const aiPodborBodyCategoryTitleMax = 80;
+export declare const aiPodborBodyGoalsMax = 6;
+export declare const aiPodborBodyCustomGoalMax = 200;
+export declare const AiPodborBody: zod.ZodObject<{
+    businessName: zod.ZodString;
+    categoryId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    categoryTitle: zod.ZodOptional<zod.ZodString>;
+    customBusiness: zod.ZodBoolean;
+    goals: zod.ZodArray<zod.ZodEnum<["launch", "update", "clients", "automate", "service", "other"]>, "many">;
+    customGoal: zod.ZodOptional<zod.ZodString>;
+    scale: zod.ZodEnum<["solo", "small", "medium", "large"]>;
+    budget: zod.ZodEnum<["under30", "30to50", "50to100", "over100"]>;
+}, "strip", zod.ZodTypeAny, {
+    businessName: string;
+    customBusiness: boolean;
+    goals: ("launch" | "update" | "clients" | "automate" | "service" | "other")[];
+    scale: "solo" | "small" | "medium" | "large";
+    budget: "under30" | "30to50" | "50to100" | "over100";
+    categoryId?: string | null | undefined;
+    categoryTitle?: string | undefined;
+    customGoal?: string | undefined;
+}, {
+    businessName: string;
+    customBusiness: boolean;
+    goals: ("launch" | "update" | "clients" | "automate" | "service" | "other")[];
+    scale: "solo" | "small" | "medium" | "large";
+    budget: "under30" | "30to50" | "50to100" | "over100";
+    categoryId?: string | null | undefined;
+    categoryTitle?: string | undefined;
+    customGoal?: string | undefined;
+}>;
+export declare const aiPodborResponseItemsItemWhyMax = 400;
+export declare const aiPodborResponseItemsMax = 5;
+export declare const AiPodborResponse: zod.ZodObject<{
+    items: zod.ZodArray<zod.ZodObject<{
+        productId: zod.ZodEnum<["landing", "corporate", "shop", "mini-app", "android", "web-crm", "ai-bot", "support"]>;
+        why: zod.ZodString;
+        score: zod.ZodOptional<zod.ZodNumber>;
+    }, "strip", zod.ZodTypeAny, {
+        productId: "landing" | "corporate" | "shop" | "mini-app" | "android" | "web-crm" | "ai-bot" | "support";
+        why: string;
+        score?: number | undefined;
+    }, {
+        productId: "landing" | "corporate" | "shop" | "mini-app" | "android" | "web-crm" | "ai-bot" | "support";
+        why: string;
+        score?: number | undefined;
+    }>, "many">;
+    source: zod.ZodEnum<["deepseek", "algorithm"]>;
+}, "strip", zod.ZodTypeAny, {
+    source: "deepseek" | "algorithm";
+    items: {
+        productId: "landing" | "corporate" | "shop" | "mini-app" | "android" | "web-crm" | "ai-bot" | "support";
+        why: string;
+        score?: number | undefined;
+    }[];
+}, {
+    source: "deepseek" | "algorithm";
+    items: {
+        productId: "landing" | "corporate" | "shop" | "mini-app" | "android" | "web-crm" | "ai-bot" | "support";
+        why: string;
+        score?: number | undefined;
+    }[];
+}>;
 //# sourceMappingURL=api.d.ts.map

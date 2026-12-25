@@ -9,9 +9,17 @@ import { SplashScreen } from '@/components/splash-screen';
 import { HomePager } from '@/components/home-pager';
 import { FaqList, HomeFaq } from '@/components/home-faq';
 import { TBankOffers, TBankPaymentBlock } from '@/components/tbank-offers';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { CookieBanner } from '@/components/cookie-banner';
 import { AboutSlime } from '@/components/about-slime';
 import { LegalDocPage } from '@/components/legal-doc-page';
+import { PodborPage } from '@/pages/podbor';
 import { LANDINGS, PRICES, findLanding, type Landing } from '@/landings';
 import { SajtLanding } from '@/components/sajt-landing';
 import { LEGAL, LEGAL_DOCS } from '@/legal';
@@ -242,6 +250,21 @@ export const projects: Project[] = [
 
 const RESUME_URL = 'https://resume.loomixx.ru';
 const TELEGRAM = { handle: '@alekseevich47', url: 'https://t.me/alekseevich47' } as const;
+const CONTACT_HREF = '/contact#form';
+const CONTACT_FORM_ID = 'contact-form';
+
+function shouldFocusContactForm() {
+  const path = window.location.pathname.replace(/\/$/, '') || '/';
+  return path.endsWith('/contact') && window.location.hash === '#form';
+}
+
+function scrollContactFormIntoView() {
+  const form = document.getElementById(CONTACT_FORM_ID);
+  if (!(form instanceof HTMLElement)) return false;
+  form.scrollIntoView({ block: 'start', behavior: 'auto' });
+  form.focus({ preventScroll: true });
+  return true;
+}
 
 const navItems = [
   { href: '/', text: 'Главная' },
@@ -359,7 +382,7 @@ function Header() {
         </nav>
         <div className="top-actions">
           <ThemeToggle />
-          <Link href="/contact" className="nav-cta" data-testid="link-contact-header">Обсудить проект <ArrowUpRight size={15} /></Link>
+          <Link href={CONTACT_HREF} className="nav-cta" data-testid="link-contact-header">Обсудить проект <ArrowUpRight size={15} /></Link>
           <button
             className="menu-toggle"
             aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
@@ -399,7 +422,7 @@ function Header() {
                   })}
                 </nav>
                 <div className="mobile-menu__actions">
-                  <Link href="/contact" className="mobile-menu__cta" data-testid="link-mobile-contact">
+                  <Link href={CONTACT_HREF} className="mobile-menu__cta" data-testid="link-mobile-contact">
                     Обсудить проект
                   </Link>
                   <a
@@ -442,19 +465,19 @@ function Footer() {
       <div className="footer-links">
         <div className="footer-col"><strong>Услуги</strong>{LANDINGS.map((landing) => <Link key={landing.path} href={landing.path}>{landing.name}</Link>)}</div>
         <div className="footer-col"><strong>Навигация</strong><Link href="/services">Услуги</Link><Link href="/projects">Проекты</Link><Link href="/about">Студия</Link><a href={RESUME_URL} target="_blank" rel="noreferrer">Резюме</a></div>
-        <div className="footer-col"><strong>Документы</strong><Link href="/privacy">Политика ПД</Link><Link href="/consent">Согласие</Link><Link href="/offer">Оферта</Link><Link href="/contact">Обсудить задачу</Link></div>
+        <div className="footer-col"><strong>Документы</strong><Link href="/privacy">Политика ПД</Link><Link href="/consent">Согласие</Link><Link href="/offer">Оферта</Link><Link href={CONTACT_HREF}>Обсудить задачу</Link></div>
       </div>
     </div>
     <div className="footer-bottom"><span>© Loomixx · {LEGAL.shortName}</span><span>Сделано с вниманием к деталям</span></div>
   </footer>;
 }
 
-function Shell({ children, home = false }: { children: ReactNode; home?: boolean }) {
+function Shell({ children, home = false, podbor = false }: { children: ReactNode; home?: boolean; podbor?: boolean }) {
   return (
-    <div className={home ? 'site-shell site-shell--home' : 'site-shell'}>
-      <Header />
+    <div className={home ? 'site-shell site-shell--home' : podbor ? 'site-shell site-shell--podbor' : 'site-shell'}>
+      {podbor ? null : <Header />}
       {children}
-      {home ? null : <Footer />}
+      {home || podbor ? null : <Footer />}
       <Suspense fallback={null}><AiDock /></Suspense>
     </div>
   );
@@ -581,9 +604,55 @@ const serviceItems = [
   },
 ].map((item, index, list) => ({ ...item, number: String(index + 1).padStart(2, '0'), total: String(list.length).padStart(2, '0') }));
 
+type ServiceOfferOrbVars = CSSProperties & Record<`--offer-orb-${string}`, string>;
+
+function mulberry32(seed: number) {
+  let t = seed >>> 0;
+  return () => {
+    t += 0x6D2B79F5;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleWith<T>(items: T[], rand: () => number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/** Стабильная «случайная» раскладка кругов: одинакова на SSR и клиенте, разная у каждой карточки. */
+function serviceOfferOrbStyle(number: string): ServiceOfferOrbVars {
+  const rand = mulberry32(0x9e3779b9 ^ (Number(number) * 0x85ebca6b));
+  const lerp = (min: number, max: number) => min + rand() * (max - min);
+  const zones = shuffleWith([
+    { left: () => lerp(-22, 6), top: () => lerp(-28, 8) },
+    { left: () => lerp(58, 84), top: () => lerp(-28, 10) },
+    { left: () => lerp(-22, 8), top: () => lerp(54, 80) },
+    { left: () => lerp(56, 82), top: () => lerp(50, 78) },
+    { left: () => lerp(26, 50), top: () => lerp(-24, 6) },
+    { left: () => lerp(20, 52), top: () => lerp(56, 82) },
+  ], rand);
+  const [a, b] = zones;
+  return {
+    '--offer-orb-a-left': `${a.left().toFixed(1)}%`,
+    '--offer-orb-a-top': `${a.top().toFixed(1)}%`,
+    '--offer-orb-a-size': `${Math.round(lerp(176, 236))}px`,
+    '--offer-orb-a-blur': `${Math.round(lerp(26, 38))}px`,
+    '--offer-orb-b-left': `${b.left().toFixed(1)}%`,
+    '--offer-orb-b-top': `${b.top().toFixed(1)}%`,
+    '--offer-orb-b-size': `${Math.round(lerp(148, 208))}px`,
+    '--offer-orb-b-blur': `${Math.round(lerp(24, 36))}px`,
+  };
+}
+
 function ServiceOfferCard({ service }: { service: (typeof serviceItems)[number] }) {
   return (
-    <Link href={service.href} className="service-offer-card" data-testid={`service-detail-${service.number}`}>
+    <Link href={service.href} className="service-offer-card" style={serviceOfferOrbStyle(service.number)} data-testid={`service-detail-${service.number}`}>
       <div className="service-offer-card__art">
         <img
           src={`${ASSET_BASE}${service.image}`}
@@ -619,7 +688,7 @@ function Home() {
               <div className="hero-lead reveal">
                 <h1>Цифровые<br />вещи <HeroRotatingPhrase /></h1>
                 <p className="hero-copy">От идеи до готового продукта<br />— проектируем и создаём цифровые продукты, которыми действительно удобно пользоваться.</p>
-                <Link href="/contact" className="hero-cta" data-testid="link-hero-contact">Расскажите о задаче <ArrowUpRight size={17} /></Link>
+                <Link href="/podbor" className="hero-cta" data-testid="link-hero-contact">Начать подбор <ArrowUpRight size={17} /></Link>
               </div>
             </div>
             <div className="hero-art"><HeroOrbitScene /></div>
@@ -638,7 +707,7 @@ function Home() {
 }
 
 function CallToAction() {
-  return <div className="cta-band"><div><h2>Есть мысль, которой пора стать продуктом?</h2><p>Расскажите, что хотите изменить. Начнём с короткого разговора о вашей задаче.</p></div><Link href="/contact" className="hero-cta" data-testid="link-cta-contact">Начать разговор <ArrowUpRight size={16} /></Link></div>;
+  return <div className="cta-band"><div><h2>Есть мысль, которой пора стать продуктом?</h2><p>Расскажите, что хотите изменить. Начнём с короткого разговора о вашей задаче.</p></div><Link href={CONTACT_HREF} className="hero-cta" data-testid="link-cta-contact">Начать разговор <ArrowUpRight size={16} /></Link></div>;
 }
 
 function Services() {
@@ -746,7 +815,7 @@ function Contact() {
   }
   return <main className="container-wide"><section className="page-hero"><Eyebrow>Обсудим вашу задачу</Eyebrow><h1>С чего начнём<br /><em>вместе?</em></h1><p className="page-lead">Пара строк о вашей идее — и мы поймём, чем можем помочь. Никаких обязательств, только предметный разговор.</p></section>
     <section className="contact-layout"><div className="contact-info"><h2>Можно начать просто.</h2><p>Не обязательно приходить с готовым техническим заданием. Достаточно рассказать, что хочется изменить или создать.</p><div className="contact-meta"><span>Что происходит дальше</span><strong>Ответим в течение рабочего дня и предложим короткий созвон.</strong></div><div className="contact-meta"><span>Можно написать напрямую</span><p><a href={`mailto:${LEAD_EMAIL}`}>{LEAD_EMAIL}</a></p></div><div className="contact-meta"><span>Исполнитель</span><p>{LEGAL.fullName}<br />ИНН {LEGAL.inn}<br />ОГРНИП {LEGAL.ogrnip}</p></div><div className="contact-meta"><span>Оплата для клиентов Т-Банка</span><p>Рассрочка до 12 месяцев и кэшбэк 20% — нажмите на стикер, чтобы узнать условия. Не является публичной офертой — условия в <Link href="/offer">оферте</Link>.</p><TBankOffers /></div></div>
-      <form className="contact-form" onSubmit={handleSubmit} data-testid="form-contact"><div className="form-row"><div className="field"><label htmlFor="name">Как к вам обращаться</label><input id="name" name="name" required placeholder="Ваше имя" data-testid="input-contact-name" /></div><div className="field"><label htmlFor="contact">Почта, телефон или Telegram</label><input id="contact" name="contact" required maxLength={200} placeholder="name@example.com или @username" data-testid="input-contact-email" /></div></div>
+      <form id={CONTACT_FORM_ID} className="contact-form" tabIndex={-1} onSubmit={handleSubmit} data-testid="form-contact"><div className="form-row"><div className="field"><label htmlFor="name">Как к вам обращаться</label><input id="name" name="name" required placeholder="Ваше имя" data-testid="input-contact-name" /></div><div className="field"><label htmlFor="contact">Почта, телефон или Telegram</label><input id="contact" name="contact" required maxLength={200} placeholder="name@example.com или @username" data-testid="input-contact-email" /></div></div>
         <div className="field"><label htmlFor="kind">Что хотите создать</label><select id="kind" name="kind" defaultValue="" required data-testid="select-contact-project"><option value="" disabled>Выберите направление</option><option>Сайт или лендинг</option><option>Мини-приложение (Telegram / MAX)</option><option>Приложение для Android</option><option>Веб-приложение или CRM</option><option>AI-ассистент или чат-бот</option><option>Пока не уверен(а)</option></select></div>
         <div className="field"><label htmlFor="message">Коротко о задаче</label><textarea id="message" name="message" required maxLength={4000} placeholder="Идея, контекст или вопрос — как удобно." data-testid="input-contact-message" /></div>
         <label className="form-consent">
@@ -760,9 +829,36 @@ function Contact() {
         <input className="form-trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         <button className="hero-cta" type="submit" disabled={status.state === 'sending'} data-testid="button-contact-submit">{status.state === 'sending' ? 'Отправляем…' : 'Отправить заявку'} <ArrowUpRight size={16} /></button>
         <p className="form-disclaimer">Данные нужны, чтобы ответить на заявку. Подробности — в политике обработки персональных данных.</p>
-        {status.state === 'sent' && <div role="status" className="form-success" data-testid="status-contact-success"><strong>Заявка отправлена.</strong><br />Спасибо! Ответим в течение рабочего дня.</div>}
-        {status.state === 'error' && <div role="alert" className="form-success form-error">{status.message}</div>}
       </form></section>
+      <Dialog
+        open={status.state === 'sent' || status.state === 'error'}
+        onOpenChange={(open) => { if (!open) setStatus({ state: 'idle' }); }}
+      >
+        <DialogContent
+          className={status.state === 'error' ? 'lead-success-dialog lead-success-dialog--error' : 'lead-success-dialog'}
+          overlayClassName="lead-success-overlay"
+          data-testid={status.state === 'error' ? 'status-contact-error' : 'status-contact-success'}
+        >
+          {status.state === 'error' ? (
+            <>
+              <DialogTitle className="lead-success-dialog__title">Не получилось отправить</DialogTitle>
+              <DialogDescription className="lead-success-dialog__text">
+                {status.message}
+              </DialogDescription>
+            </>
+          ) : (
+            <>
+              <DialogTitle className="lead-success-dialog__title">Заявка отправлена</DialogTitle>
+              <DialogDescription className="lead-success-dialog__text">
+                Скоро с вами свяжутся.
+              </DialogDescription>
+            </>
+          )}
+          <DialogClose asChild>
+            <button type="button" className="hero-cta lead-success-dialog__cta">Понятно</button>
+          </DialogClose>
+        </DialogContent>
+      </Dialog>
   </main>;
 }
 
@@ -801,7 +897,7 @@ function LandingPage({ landing }: { landing: Landing }) {
         <Eyebrow>{landing.eyebrow}</Eyebrow>
         <h1>{landing.title}<br /><em>{landing.titleAccent}</em></h1>
         <p className="page-lead">{landing.lead}</p>
-        <Link href="/contact" className="hero-cta landing__cta">Обсудить проект <ArrowUpRight size={16} /></Link>
+        <Link href={CONTACT_HREF} className="hero-cta landing__cta">Обсудить проект <ArrowUpRight size={16} /></Link>
       </section>
 
       <dl className="landing-facts">
@@ -1135,18 +1231,41 @@ function SelectionBrush() {
 function Router() {
   const [location] = useLocation();
   const isHome = location === '/';
+  const isPodbor = location === '/podbor';
 
   useEffect(() => {
-    window.scrollTo(0, 0);
     applyRouteMeta(getRouteMeta(location, projects));
     trackPageView();
+
+    let raf = 0;
+    if (shouldFocusContactForm()) {
+      raf = requestAnimationFrame(() => {
+        if (!scrollContactFormIntoView()) {
+          raf = requestAnimationFrame(() => {
+            scrollContactFormIntoView();
+          });
+        }
+      });
+    } else {
+      window.scrollTo(0, 0);
+    }
+
+    const onHashChange = () => {
+      if (shouldFocusContactForm()) scrollContactFormIntoView();
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('hashchange', onHashChange);
+    };
   }, [location]);
 
   return (
     <RoutedErrorBoundary>
-      <Shell home={isHome}>
+      <Shell home={isHome} podbor={isPodbor}>
         <Switch location={location}>
           <Route path="/" component={Home} />
+          <Route path="/podbor" component={PodborPage} />
           <Route path="/services" component={Services} />
           <Route path="/projects" component={Projects} />
           <Route path="/projects/:slug">{(params) => <ProjectDetail slug={params.slug} />}</Route>

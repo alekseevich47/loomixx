@@ -207,12 +207,15 @@ function WidgetForm({ widget, formKey }: { widget: AiWidgetForm; formKey: string
   }
 
   return (
-    <form className="ai-widget ai-widget-form" onSubmit={onSubmit} data-testid={`ai-form-${formKey}`}>
+    <form className={`ai-widget ai-widget-form${widget.intent === 'brief' ? ' ai-widget-form--brief' : ''}`} onSubmit={onSubmit} data-testid={`ai-form-${formKey}`}>
       {widget.title ? <p className="ai-widget-form__title">{widget.title}</p> : null}
       <div className="ai-widget-form__fields">
         {widget.fields.map((field) => field.kind === 'checkboxes' ? (
           <fieldset key={field.id} className="ai-widget-field">
-            <legend>{field.label}</legend>
+            <legend>
+              {field.label}
+              {field.hint ? <span className="ai-widget-field__hint">{field.hint}</span> : null}
+            </legend>
             <span className="ai-widget-checks">
               {(field.options ?? []).map((option) => (
                 <label key={option} className="ai-widget-check">

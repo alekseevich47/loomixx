@@ -1,0 +1,77 @@
+import { Router, type IRouter, type Request } from "express";
+import { AiPodborBody, AiPodborResponse } from "@workspace/api-zod";
+import { consumeRateLimit } from "../lib/rate-limit";
+import { rankPodborWithAi } from "../podbor/ai-rank";
+import { matchPodbor, needsAiMatch, type PodborMatchInput } from "../podbor/match";
+
+const router: IRouter = Router();
+
+const RATE_LIMIT = 10;
+const RATE_WINDOW_MS = 60_000;
+
+function clientKey(req: Request): string {
+  const forwarded = req.headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.length > 0) {
+    return forwarded.split(",")[0]?.trim() || req.ip || "unknown";
+  }
+  return req.ip || "unknown";
+}
+
+function clip(value: string, max: number): string {
+  return value.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+router.post("/ai/podbor", async (req, res) => {
+  const limited = consumeRateLimit(`podbor:${clientKey(req)}`, RATE_LIMIT, RATE_WINDOW_MS);
+  if (!limited.ok) {
+    res.status(429).json({
+      message: "Слишком много запросов. Подождите немного и попробуйте снова.",
+      code: "rate_limited",
+    });
+    return;
+  }
+
+  const parsed = AiPodborBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      message: "Некорректные ответы анкеты.",
+      code: "invalid_body",
+    });
+    return;
+  }
+
+  const answers: PodborMatchInput = {
+    businessName: clip(parsed.data.businessName, 120),
+    categoryId: parsed.data.categoryId ? clip(parsed.data.categoryId, 40) : null,
+    categoryTitle: parsed.data.categoryTitle ? clip(parsed.data.categoryTitle, 80) : "",
+    customBusiness: parsed.data.customBusiness,
+    goals: parsed.data.goals,
+    customGoal: parsed.data.customGoal ? clip(parsed.data.customGoal, 200) : "",
+    scale: parsed.data.scale,
+    budget: parsed.data.budget,
+  };
+
+  if (!answers.businessName) {
+    res.status(400).json({
+      message: "Некорректные ответы анкеты.",
+      code: "invalid_body",
+    });
+    return;
+  }
+
+  const ranked = needsAiMatch(answers)
+    ? await rankPodborWithAi(answers)
+    : { items: matchPodbor(answers), source: "algorithm" as const };
+
+  const data = AiPodborResponse.parse({
+    items: ranked.items.map((item) => ({
+      productId: item.productId,
+      why: item.why,
+      score: item.score,
+    })),
+    source: ranked.source,
+  });
+  res.json(data);
+});
+
+export default router;

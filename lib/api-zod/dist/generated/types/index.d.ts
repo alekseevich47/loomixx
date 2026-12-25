@@ -8,6 +8,14 @@
 export * from './aiChatAnswer';
 export * from './aiChatAnswerSource';
 export * from './aiChatRequest';
+export * from './aiPodborAnswer';
+export * from './aiPodborAnswerSource';
+export * from './aiPodborItem';
+export * from './aiPodborItemProductId';
+export * from './aiPodborRequest';
+export * from './aiPodborRequestBudget';
+export * from './aiPodborRequestGoalsItem';
+export * from './aiPodborRequestScale';
 export * from './apiErrorBody';
 export * from './healthStatus';
 //# sourceMappingURL=index.d.ts.map

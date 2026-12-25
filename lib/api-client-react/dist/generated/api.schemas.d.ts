@@ -30,6 +30,86 @@ export interface AiChatAnswer {
     answer: string;
     source: AiChatAnswerSource;
 }
+export type AiPodborRequestGoalsItem = typeof AiPodborRequestGoalsItem[keyof typeof AiPodborRequestGoalsItem];
+export declare const AiPodborRequestGoalsItem: {
+    readonly launch: "launch";
+    readonly update: "update";
+    readonly clients: "clients";
+    readonly automate: "automate";
+    readonly service: "service";
+    readonly other: "other";
+};
+export type AiPodborRequestScale = typeof AiPodborRequestScale[keyof typeof AiPodborRequestScale];
+export declare const AiPodborRequestScale: {
+    readonly solo: "solo";
+    readonly small: "small";
+    readonly medium: "medium";
+    readonly large: "large";
+};
+export type AiPodborRequestBudget = typeof AiPodborRequestBudget[keyof typeof AiPodborRequestBudget];
+export declare const AiPodborRequestBudget: {
+    readonly under30: "under30";
+    readonly '30to50': "30to50";
+    readonly '50to100': "50to100";
+    readonly over100: "over100";
+};
+export interface AiPodborRequest {
+    /**
+       * @minLength 1
+       * @maxLength 120
+       */
+    businessName: string;
+    /**
+       * @maxLength 40
+       * @nullable
+       */
+    categoryId?: string | null;
+    /** @maxLength 80 */
+    categoryTitle?: string;
+    customBusiness: boolean;
+    /**
+       * @minItems 1
+       * @maxItems 6
+       */
+    goals: AiPodborRequestGoalsItem[];
+    /** @maxLength 200 */
+    customGoal?: string;
+    scale: AiPodborRequestScale;
+    budget: AiPodborRequestBudget;
+}
+export type AiPodborItemProductId = typeof AiPodborItemProductId[keyof typeof AiPodborItemProductId];
+export declare const AiPodborItemProductId: {
+    readonly landing: "landing";
+    readonly corporate: "corporate";
+    readonly shop: "shop";
+    readonly 'mini-app': "mini-app";
+    readonly android: "android";
+    readonly 'web-crm': "web-crm";
+    readonly 'ai-bot': "ai-bot";
+    readonly support: "support";
+};
+export interface AiPodborItem {
+    productId: AiPodborItemProductId;
+    /**
+       * @minLength 1
+       * @maxLength 400
+       */
+    why: string;
+    score?: number;
+}
+export type AiPodborAnswerSource = typeof AiPodborAnswerSource[keyof typeof AiPodborAnswerSource];
+export declare const AiPodborAnswerSource: {
+    readonly deepseek: "deepseek";
+    readonly algorithm: "algorithm";
+};
+export interface AiPodborAnswer {
+    /**
+       * @minItems 1
+       * @maxItems 5
+       */
+    items: AiPodborItem[];
+    source: AiPodborAnswerSource;
+}
 export interface ApiErrorBody {
     message: string;
     code?: string;

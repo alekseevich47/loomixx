@@ -1,0 +1,186 @@
+import {
+  PODBOR_BUDGET_CEILING,
+  PODBOR_PRODUCT_IDS,
+  PODBOR_PRODUCTS,
+  type PodborProductId,
+} from "./catalog";
+
+export type PodborMatchInput = {
+  businessName: string;
+  categoryId?: string | null;
+  categoryTitle?: string;
+  customBusiness: boolean;
+  goals: string[];
+  customGoal?: string;
+  scale: string;
+  budget: string;
+};
+
+export type PodborMatchItem = {
+  productId: PodborProductId;
+  why: string;
+  score: number;
+};
+
+type ScoreMap = Record<PodborProductId, number>;
+
+const CATEGORY_WEIGHTS: Record<string, Partial<ScoreMap>> = {
+  trade: { shop: 10, landing: 5, "mini-app": 6, corporate: 4, "ai-bot": 3 },
+  horeca: { "mini-app": 10, landing: 6, shop: 4, "ai-bot": 4, corporate: 3 },
+  services: { landing: 8, "mini-app": 7, corporate: 5, "ai-bot": 4, "web-crm": 3 },
+  health: { "mini-app": 8, landing: 7, corporate: 6, "ai-bot": 4, "web-crm": 3 },
+  education: { "mini-app": 8, landing: 7, "web-crm": 5, corporate: 4, "ai-bot": 3 },
+  production: { shop: 8, "web-crm": 7, corporate: 6, landing: 3 },
+  construction: { landing: 7, corporate: 7, "web-crm": 4, shop: 3 },
+  logistics: { android: 8, "web-crm": 7, landing: 4, "ai-bot": 3 },
+  events: { landing: 8, "mini-app": 6, corporate: 4, "ai-bot": 3 },
+  b2b: { corporate: 8, "web-crm": 8, landing: 5, "ai-bot": 4 },
+  beauty: { "mini-app": 10, landing: 7, "ai-bot": 4, corporate: 3 },
+};
+
+const GOAL_WEIGHTS: Record<string, Partial<ScoreMap>> = {
+  launch: { landing: 5, corporate: 3, "mini-app": 3, shop: 2, support: -10 },
+  update: { support: 7, corporate: 2, landing: 1, "web-crm": 2 },
+  clients: { landing: 5, shop: 4, "mini-app": 4, support: 2, corporate: 2 },
+  automate: { "web-crm": 7, "ai-bot": 5, android: 3, "mini-app": 2 },
+  service: { "mini-app": 6, "ai-bot": 4, "web-crm": 3, android: 2 },
+  other: { landing: 1, "mini-app": 1, corporate: 1 },
+};
+
+const SCALE_WEIGHTS: Record<string, Partial<ScoreMap>> = {
+  solo: { landing: 4, "ai-bot": 2, "mini-app": 2, "web-crm": -3, android: -3, corporate: -1 },
+  small: { "mini-app": 3, shop: 2, landing: 1, corporate: 1 },
+  medium: { corporate: 3, "web-crm": 3, shop: 2, android: 2 },
+  large: { "web-crm": 5, android: 3, corporate: 3, "ai-bot": 2 },
+};
+
+const KEYWORD_RULES: Array<{ re: RegExp; boost: Partial<ScoreMap> }> = [
+  { re: /магазин|бутик|витрин|каталог|опт|селлер|маркетплейс/, boost: { shop: 6, landing: 1 } },
+  { re: /кафе|ресторан|кофе|пекар|доставк еды|суши|пицц|общепит|столов/, boost: { "mini-app": 6, landing: 2 } },
+  { re: /салон|барбер|маникюр|spa|спа|косметолог|брови/, boost: { "mini-app": 6, landing: 2 } },
+  { re: /клиник|стомат|медцентр|врач|запись к/, boost: { "mini-app": 5, landing: 3, corporate: 2 } },
+  { re: /школ|курс|репетитор|обучен|секци|детск сад/, boost: { "mini-app": 5, landing: 3 } },
+  { re: /логист|курьер|такси|перевоз|водител|склад/, boost: { android: 5, "web-crm": 4 } },
+  { re: /crm|учет|учёт|кабинет|заявк сотрудник/, boost: { "web-crm": 6 } },
+  { re: /бот|ассистент|чат|нейросет|автоответ/, boost: { "ai-bot": 6 } },
+  { re: /приложен|android|рустор|rustore/, boost: { android: 6, "mini-app": 2 } },
+  { re: /сайт|лендинг|визитк/, boost: { landing: 4, corporate: 2 } },
+  { re: /seo|продвижен|сопровожд|поддержк сервер/, boost: { support: 5 } },
+];
+
+function emptyScores(): ScoreMap {
+  return {
+    landing: 0,
+    corporate: 0,
+    shop: 0,
+    "mini-app": 0,
+    android: 0,
+    "web-crm": 0,
+    "ai-bot": 0,
+    support: 0,
+  };
+}
+
+function addWeights(scores: ScoreMap, weights: Partial<ScoreMap> | undefined) {
+  if (!weights) return;
+  for (const id of PODBOR_PRODUCT_IDS) {
+    scores[id] += weights[id] ?? 0;
+  }
+}
+
+function normalize(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[^a-zа-я0-9\s-]/gi, " ")
+    .replace(/\s+/g, " ");
+}
+
+export function buildPodborWhy(productId: PodborProductId, answers: PodborMatchInput): string {
+  const business = answers.businessName.trim() || "вашего бизнеса";
+  if (productId === "mini-app") {
+    return `Для «${business}» мини-приложение в Telegram и MAX закрывает запись, заказы и повторные визиты без установки отдельного приложения.`;
+  }
+  if (productId === "shop") {
+    return `«${business}» продаёт товары или позиции из каталога — интернет-магазин собирает витрину, поиск и оформление заказа в одном месте.`;
+  }
+  if (productId === "landing") {
+    return `Лендинг быстро запускает понятное предложение для «${business}» и собирает заявки, пока бюджет и объём работ остаются компактными.`;
+  }
+  if (productId === "corporate") {
+    return `Корпоративный сайт показывает услуги, цены и доверие к «${business}» — это устойчивее одной посадочной страницы.`;
+  }
+  if (productId === "web-crm") {
+    return `При выбранных задачах «${business}» выигрывает от кабинета или CRM: меньше ручной сверки, статусы и процессы внутри команды.`;
+  }
+  if (productId === "android") {
+    return `Android-приложение уместно, если сотрудникам или клиентам «${business}» нужен постоянный мобильный инструмент в RuStore или отдельным APK.`;
+  }
+  if (productId === "ai-bot") {
+    return `AI-ассистент или чат-бот снимает типовые вопросы и первичную запись для «${business}», менеджеры остаются на сложных диалогах.`;
+  }
+  if (answers.goals.includes("update") || answers.goals.includes("clients")) {
+    return `Если продукт уже запущен, сопровождение держит сайт или сервис «${business}» доступным и помогает расти в поиске.`;
+  }
+  return `${PODBOR_PRODUCTS[productId].title} подходит под текущие ответы анкеты и бюджет.`;
+}
+
+export function matchPodbor(answers: PodborMatchInput): PodborMatchItem[] {
+  const scores = emptyScores();
+  const ceiling = PODBOR_BUDGET_CEILING[answers.budget] ?? Number.POSITIVE_INFINITY;
+  const text = normalize(
+    [answers.businessName, answers.categoryTitle ?? "", answers.customGoal ?? ""].join(" "),
+  );
+
+  addWeights(scores, CATEGORY_WEIGHTS[answers.categoryId ?? ""] ?? { landing: 5, "mini-app": 5, corporate: 4 });
+  for (const goal of answers.goals) addWeights(scores, GOAL_WEIGHTS[goal]);
+  addWeights(scores, SCALE_WEIGHTS[answers.scale]);
+
+  for (const rule of KEYWORD_RULES) {
+    if (rule.re.test(text)) addWeights(scores, rule.boost);
+  }
+
+  if (answers.goals.includes("launch") && (answers.scale === "solo" || answers.budget === "under30")) {
+    scores.landing += 3;
+    scores.support -= 4;
+  }
+  if (answers.goals.includes("update") && !answers.goals.includes("launch")) {
+    scores.support += 3;
+  }
+  if (answers.goals.includes("launch")) {
+    scores.support = Math.min(scores.support, 2);
+  }
+
+  const ranked = PODBOR_PRODUCT_IDS.filter((id) => PODBOR_PRODUCTS[id].minPrice <= ceiling)
+    .map((id) => ({
+      productId: id,
+      score: scores[id],
+      why: buildPodborWhy(id, answers),
+    }))
+    .sort(
+      (a, b) =>
+        b.score - a.score || PODBOR_PRODUCTS[a.productId].minPrice - PODBOR_PRODUCTS[b.productId].minPrice,
+    );
+
+  const positive = ranked.filter((item) => item.score > 0);
+  const picked = (positive.length >= 3 ? positive : ranked).slice(0, 4);
+
+  if (answers.goals.includes("launch") && picked[0]?.productId === "support") {
+    const swap = picked.findIndex((item) => item.productId !== "support");
+    if (swap > 0) {
+      const [support] = picked.splice(0, 1);
+      picked.splice(swap, 0, support!);
+    }
+  }
+
+  return picked;
+}
+
+export function needsAiMatch(answers: PodborMatchInput): boolean {
+  return (
+    answers.customBusiness ||
+    answers.goals.includes("other") ||
+    Boolean(answers.customGoal?.trim())
+  );
+}
