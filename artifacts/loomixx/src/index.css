@@ -2565,6 +2565,9 @@ html.dark .manifesto p {color:hsl(var(--muted-foreground));}
   cursor:pointer;
   justify-self:start;
 }
+.lead-success-dialog--podbor .lead-success-dialog__cta {
+  justify-self:center;
+}
 .lead-success-dialog--error .lead-success-dialog__title { color:hsl(var(--foreground)); }
 @media (max-width:620px) {
   .contact-form { scroll-margin-top:86px; }
@@ -2927,12 +2930,12 @@ html.dark .podbor-dots i.is-on { background:var(--lime); }
 .podbor-success circle { fill:none; stroke:var(--lime); stroke-width:4; }
 .podbor-success path {
   fill:none; stroke:#2f9a45; stroke-width:4; stroke-linecap:round; stroke-linejoin:round;
-  stroke-dasharray:48; stroke-dashoffset:48; animation:podbor-check .55s .15s ease forwards;
+  stroke-dasharray:48; stroke-dashoffset:48; animation:podbor-check 1.1s .15s ease forwards;
 }
 @keyframes podbor-check { to { stroke-dashoffset:0; } }
 .podbor-confetti {
   position:absolute; left:50%; top:50%; width:7px; height:10px; border-radius:2px;
-  animation:podbor-burst .9s ease-out forwards;
+  animation:podbor-burst 1.6s ease-out forwards;
 }
 .podbor-confetti--1 { background:#b8e35e; --dx:-42px; --dy:-36px; }
 .podbor-confetti--2 { background:#f5c542; --dx:38px; --dy:-40px; }
@@ -2953,7 +2956,6 @@ html.dark .podbor-dots i.is-on { background:var(--lime); }
   to { transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); opacity:0; }
 }
 .podbor-leadform h1, .podbor-leadform > p { text-align:center; }
-.podbor-leadform__picked { font-size:13px !important; }
 .podbor-leadform form { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
 .podbor-float { position:relative; display:block; }
 .podbor-float span {

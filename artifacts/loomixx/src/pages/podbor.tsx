@@ -525,7 +525,6 @@ export function PodborPage() {
                   </div>
                   <h1>Отлично!</h1>
                   <p>Теперь мы знаем, что вам нужно. Оставьте заявку, и мы свяжемся с вами для обсуждения проекта.</p>
-                  {selected ? <p className="podbor-leadform__picked">Выбрано: {selected.title}</p> : null}
                   <form onSubmit={submitLead} data-testid="form-podbor-lead">
                     <label className={`podbor-float${name ? ' is-filled' : ''}`}>
                       <input
@@ -643,11 +642,11 @@ export function PodborPage() {
       </Dialog>
 
       <Dialog open={lead.state === 'sent'} onOpenChange={(open) => { if (!open) { setLead({ state: 'idle' }); close(); } }}>
-        <DialogContent className="lead-success-dialog" overlayClassName="lead-success-overlay" data-testid="status-podbor-success">
+        <DialogContent className="lead-success-dialog lead-success-dialog--podbor" overlayClassName="lead-success-overlay" data-testid="status-podbor-success">
           <DialogTitle className="lead-success-dialog__title">Заявка отправлена</DialogTitle>
-          <DialogDescription className="lead-success-dialog__text">Скоро с вами свяжутся.</DialogDescription>
+          <DialogDescription className="lead-success-dialog__text">В течение часа с вами свяжется менеджер.</DialogDescription>
           <DialogClose asChild>
-            <button type="button" className="hero-cta lead-success-dialog__cta">Понятно</button>
+            <button type="button" className="hero-cta lead-success-dialog__cta">Буду ждать</button>
           </DialogClose>
         </DialogContent>
       </Dialog>
