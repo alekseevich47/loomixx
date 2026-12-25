@@ -50,6 +50,7 @@ export declare const AiChatResponse: zod.ZodObject<{
 export declare const aiPodborBodyBusinessNameMax = 120;
 export declare const aiPodborBodyCategoryIdMax = 40;
 export declare const aiPodborBodyCategoryTitleMax = 80;
+export declare const aiPodborBodyGoalsMin = 0;
 export declare const aiPodborBodyGoalsMax = 6;
 export declare const aiPodborBodyCustomGoalMax = 200;
 export declare const aiPodborBodySuggestedGoalsItemMax = 80;

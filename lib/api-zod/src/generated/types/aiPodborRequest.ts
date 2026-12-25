@@ -24,7 +24,7 @@ export interface AiPodborRequest {
   categoryTitle?: string;
   customBusiness: boolean;
   /**
-     * @minItems 1
+     * @minItems 0
      * @maxItems 6
      */
   goals: AiPodborRequestGoalsItem[];

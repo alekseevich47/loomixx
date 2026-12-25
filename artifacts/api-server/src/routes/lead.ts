@@ -94,13 +94,13 @@ function buildPodborMessage(body: unknown): { kind: string; message: string } | 
   const wishes = field(body, "wishes", 500);
   const customBusiness = field(body, "customBusiness", 8) === "yes";
 
-  if (!businessName || !goals.length || !PODBOR_SCALE_LABELS[scale] || !PODBOR_BUDGET_LABELS[budget]) {
+  if (!businessName || (!goals.length && !suggestedGoals.length) || !PODBOR_SCALE_LABELS[scale] || !PODBOR_BUDGET_LABELS[budget]) {
     return { error: "Заполните имя, контакт и описание задачи." };
   }
 
   const goalText = goals
     .map((id) => (id === "other" && customGoal ? customGoal : PODBOR_GOAL_LABELS[id] ?? id))
-    .join("; ");
+    .join("; ") || suggestedGoals.join("; ");
 
   const product = PODBOR_PRODUCTS[productId];
   const lines = [

@@ -48,6 +48,7 @@ export const aiPodborBodyCategoryIdMax = 40;
 
 export const aiPodborBodyCategoryTitleMax = 80;
 
+export const aiPodborBodyGoalsMin = 0;
 export const aiPodborBodyGoalsMax = 6;
 
 export const aiPodborBodyCustomGoalMax = 200;
@@ -65,7 +66,7 @@ export const AiPodborBody = zod.object({
   "categoryId": zod.string().max(aiPodborBodyCategoryIdMax).nullish(),
   "categoryTitle": zod.string().max(aiPodborBodyCategoryTitleMax).optional(),
   "customBusiness": zod.boolean(),
-  "goals": zod.array(zod.enum(['launch', 'update', 'clients', 'automate', 'service', 'other'])).min(1).max(aiPodborBodyGoalsMax),
+  "goals": zod.array(zod.enum(['launch', 'update', 'clients', 'automate', 'service', 'other'])).min(aiPodborBodyGoalsMin).max(aiPodborBodyGoalsMax),
   "customGoal": zod.string().max(aiPodborBodyCustomGoalMax).optional(),
   "scale": zod.enum(['solo', 'small', 'medium', 'large']),
   "budget": zod.enum(['under30', '30to50', '50to100', 'over100']),

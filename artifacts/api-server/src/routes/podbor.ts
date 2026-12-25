@@ -72,7 +72,7 @@ router.post("/ai/podbor", async (req, res) => {
     budget: parsed.data.budget,
   };
 
-  if (!answers.businessName) {
+  if (!answers.businessName || (!answers.goals.length && !answers.suggestedGoals?.length)) {
     res.status(400).json({
       message: "Некорректные ответы анкеты.",
       code: "invalid_body",
