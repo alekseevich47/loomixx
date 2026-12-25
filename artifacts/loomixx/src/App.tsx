@@ -29,6 +29,7 @@ import {
 import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import { useViewTransitionLocation } from '@/hooks/use-view-transition-location';
 import { applyRouteMeta, getRouteMeta } from '@/seo';
+import { openLumik } from '@/lib/ai-bridge';
 import { reachGoal, trackPageView } from '@/lib/metrika';
 import { markHeroMediaReady } from '@/lib/hero-media-ready';
 
@@ -418,6 +419,17 @@ function Header() {
         </nav>
         <div className="top-actions">
           <ThemeToggle />
+          {isPodbor ? (
+            <button
+              type="button"
+              className="lumik-toggle"
+              aria-label="Открыть Люмика"
+              data-testid="button-podbor-lumik"
+              onClick={() => openLumik()}
+            >
+              <span className="ai-brand-mark" aria-hidden="true">l</span>
+            </button>
+          ) : null}
           <Link href={CONTACT_HREF} className="nav-cta" data-testid="link-contact-header">Обсудить проект <ArrowUpRight size={15} /></Link>
           <button
             type="button"
