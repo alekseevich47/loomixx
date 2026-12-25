@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Clock, RussianRuble, Sparkles } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
-import { aiPodbor } from '@workspace/api-client-react';
+import { aiPodbor, type AiPodborRequest } from '@workspace/api-client-react';
 import {
   Dialog,
   DialogClose,
@@ -24,9 +24,12 @@ import {
   type PodborState,
 } from '@/lib/podbor-store';
 import {
+  clipPodborWishes,
+  clipSuggestedGoals,
   PODBOR_BUDGETS,
   PODBOR_GOALS,
   PODBOR_SCALES,
+  PODBOR_WISHES_MAX,
   type PodborAnswers,
   type PodborBudgetId,
   type PodborGoalId,
@@ -39,23 +42,40 @@ import { reachGoal } from '@/lib/metrika';
 const ASSET_BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 const LEAD_EMAIL = 'loomixx.dev@yandex.ru';
 const MATCH_DELAY_MS = 2500;
+const MATCH_HEADING_AFTER_MS = 4000;
+const MATCH_HEADING_CYCLE_MS = 3200;
+const CHOICE_PAUSE_MS = 400;
+const MATCH_START_HEADING = 'Осуществляем умный подбор под Ваши цели';
+const MATCH_HEADINGS = [
+  'Обычно этот процесс занимает менее 30 секунд…',
+  'Сверяем задачи с каталогом решений…',
+  'Собираем формулировки под ваш бизнес…',
+  'Ещё немного — проверяем, что варианты стыкуются с бюджетом…',
+] as const;
 
-const STEP_RING: Record<PodborStep, 0 | 1 | 2 | 3 | 4> = {
+const STEP_RING: Record<PodborStep, 0 | 1 | 2 | 3 | 4 | 5> = {
   intro: 0,
   business: 1,
   goals: 2,
   scale: 3,
   budget: 4,
-  matching: 4,
-  results: 4,
-  lead: 4,
+  wishes: 5,
+  matching: 5,
+  results: 5,
+  lead: 5,
 };
 
 const STEP_CAPTION: Partial<Record<PodborStep, string>> = {
-  business: 'Всего 4 вопроса',
+  business: 'Всего 5 вопросов',
   goals: 'Осталось совсем немного',
-  scale: 'Ещё 2 вопроса',
-  budget: 'Последний вопрос',
+  scale: 'Ещё 3 вопроса',
+  budget: 'Ещё 1 вопрос',
+  wishes: 'Пожелания помогут точнее описать решение',
+};
+
+type PodborMatchBody = AiPodborRequest & {
+  suggestedGoals: string[];
+  wishes: string;
 };
 
 type LeadStatus = { state: 'idle' | 'sending' | 'sent' } | { state: 'error'; message: string };
@@ -68,6 +88,26 @@ function wait(ms: number) {
 
 function assetUrl(path: string) {
   return `${ASSET_BASE}${path.replace(/^\//, '')}`;
+}
+
+function pickMatchHeading(previous: string): string {
+  const pool = MATCH_HEADINGS.filter((item) => item !== previous);
+  return pool[Math.floor(Math.random() * pool.length)] ?? MATCH_HEADINGS[0];
+}
+
+function PodborOffer({ price, term }: { price: string; term: string }) {
+  return (
+    <div className="podbor-offer">
+      <span className="podbor-offer__price">
+        <RussianRuble size={16} strokeWidth={1.75} aria-hidden="true" />
+        {price}
+      </span>
+      <span className="podbor-offer__term">
+        <Clock size={16} strokeWidth={1.75} aria-hidden="true" />
+        {term}
+      </span>
+    </div>
+  );
 }
 
 export function PodborPage() {
@@ -87,6 +127,9 @@ export function PodborPage() {
   const pointerX = useRef<number | null>(null);
   const matchLock = useRef(false);
   const hydrated = useRef(false);
+  const choiceLock = useRef(false);
+  const choiceTimer = useRef<number | null>(null);
+  const [matchHeading, setMatchHeading] = useState(MATCH_START_HEADING);
 
   const { step, answers, recommendations, selectedId } = state;
   const searching = query.trim().length >= 2;
@@ -126,8 +169,33 @@ export function PodborPage() {
     setState((prev) => ({ ...prev, answers: { ...prev.answers, ...next } }));
   }
 
+  function clearChoiceTimer() {
+    if (choiceTimer.current != null) {
+      window.clearTimeout(choiceTimer.current);
+      choiceTimer.current = null;
+    }
+    choiceLock.current = false;
+  }
+
   function go(next: PodborStep) {
+    clearChoiceTimer();
     patch({ step: next });
+  }
+
+  function pauseThen(next: () => void) {
+    if (choiceLock.current) return;
+    choiceLock.current = true;
+    const delay = reduceMotion ? 0 : CHOICE_PAUSE_MS;
+    if (delay === 0) {
+      choiceLock.current = false;
+      next();
+      return;
+    }
+    choiceTimer.current = window.setTimeout(() => {
+      choiceTimer.current = null;
+      choiceLock.current = false;
+      next();
+    }, delay);
   }
 
   function close() {
@@ -147,6 +215,8 @@ export function PodborPage() {
     setContact('');
     setConsent(false);
     matchLock.current = false;
+    clearChoiceTimer();
+    setMatchHeading(MATCH_START_HEADING);
   }
 
   function chooseBusiness(nameValue: string, categoryId: string | null, categoryTitle: string, custom: boolean) {
@@ -193,16 +263,19 @@ export function PodborPage() {
     let items: PodborRecommendation[] = [];
     try {
       if (!nextAnswers.scale || !nextAnswers.budget) throw new Error('incomplete');
-      const result = await aiPodbor({
+      const body: PodborMatchBody = {
         businessName: nextAnswers.businessName,
         categoryId: nextAnswers.categoryId,
         categoryTitle: nextAnswers.categoryTitle,
         customBusiness: nextAnswers.customBusiness,
         goals: nextAnswers.goals,
         customGoal: nextAnswers.customGoal,
+        suggestedGoals: clipSuggestedGoals(nextAnswers.suggestedGoals),
         scale: nextAnswers.scale,
         budget: nextAnswers.budget,
-      });
+        wishes: clipPodborWishes(nextAnswers.wishes).trim(),
+      };
+      const result = await aiPodbor(body);
       items = result.items.map((item) => ({
         productId: item.productId,
         why: item.why,
@@ -220,12 +293,24 @@ export function PodborPage() {
   }
 
   function chooseScale(id: PodborScaleId) {
+    if (choiceLock.current) return;
     patchAnswers({ scale: id });
-    go('budget');
+    pauseThen(() => go('budget'));
   }
 
   function chooseBudget(id: PodborBudgetId) {
-    const nextAnswers = { ...answers, budget: id, customGoal: otherDraft.trim() };
+    if (choiceLock.current) return;
+    patchAnswers({ budget: id, customGoal: otherDraft.trim() });
+    pauseThen(() => go('wishes'));
+  }
+
+  function finishWishes() {
+    const nextAnswers = {
+      ...answers,
+      customGoal: otherDraft.trim(),
+      wishes: clipPodborWishes(answers.wishes).trim(),
+      suggestedGoals: clipSuggestedGoals(answers.suggestedGoals),
+    };
     void runMatch(nextAnswers);
   }
 
@@ -258,8 +343,10 @@ export function PodborPage() {
           customBusiness: answers.customBusiness ? 'yes' : '',
           goals: answers.goals,
           customGoal: answers.customGoal,
+          suggestedGoals: clipSuggestedGoals(answers.suggestedGoals),
           scale: answers.scale,
           budget: answers.budget,
+          wishes: clipPodborWishes(answers.wishes).trim(),
         }),
       });
       if (!response.ok) {
@@ -278,7 +365,34 @@ export function PodborPage() {
   }
 
   const showDockPad = step === 'intro' || step === 'results' || step === 'lead';
-  const showFooter = step === 'business' || step === 'goals' || step === 'scale' || step === 'budget';
+  const showFooter =
+    step === 'business' || step === 'goals' || step === 'scale' || step === 'budget' || step === 'wishes';
+  const wishesFilled = answers.wishes.trim().length > 0;
+  const cardWhy = currentRec
+    ? currentRec.why || fallbackWhy(currentRec.productId, answers) || currentProduct?.short || ''
+    : '';
+
+  useEffect(() => {
+    if (step !== 'matching') {
+      setMatchHeading(MATCH_START_HEADING);
+      return;
+    }
+    const started = Date.now();
+    let cycleTimer = 0;
+    const startTimer = window.setTimeout(() => {
+      setMatchHeading((prev) => (prev === MATCH_START_HEADING ? pickMatchHeading('') : prev));
+      cycleTimer = window.setInterval(() => {
+        if (Date.now() - started < MATCH_HEADING_AFTER_MS) return;
+        setMatchHeading((prev) => pickMatchHeading(prev));
+      }, MATCH_HEADING_CYCLE_MS);
+    }, MATCH_HEADING_AFTER_MS);
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearInterval(cycleTimer);
+    };
+  }, [step]);
+
+  useEffect(() => () => clearChoiceTimer(), []);
 
   return (
     <main className={`podbor-page${showDockPad ? ' podbor-page--dock' : ''}`} data-testid="page-podbor">
@@ -415,7 +529,7 @@ export function PodborPage() {
               {step === 'scale' ? (
                 <section className="podbor-scale">
                   <h1>Какой у вас масштаб бизнеса?</h1>
-                  <p className="podbor-lead">Это поможет подобрать оптимальный тариф</p>
+                  <p className="podbor-lead">Это поможет подобрать оптимальное решение</p>
                   <div className="podbor-scroll">
                     {PODBOR_SCALES.map((item) => (
                       <button
@@ -441,7 +555,7 @@ export function PodborPage() {
               {step === 'budget' ? (
                 <section className="podbor-budget">
                   <h1>Какой бюджет вы рассматриваете?</h1>
-                  <p className="podbor-lead">Это поможет предложить оптимальное решение</p>
+                  <p className="podbor-lead">Это поможет предложить выгодное решение</p>
                   <div className="podbor-scroll">
                     {PODBOR_BUDGETS.map((item) => (
                       <button
@@ -460,10 +574,40 @@ export function PodborPage() {
                 </section>
               ) : null}
 
+              {step === 'wishes' ? (
+                <section className="podbor-wishes">
+                  <h1>Ваши пожелания</h1>
+                  <p className="podbor-lead">Можно написать пожелания, если они есть.</p>
+                  <label className="podbor-wishes__field">
+                    <span className="sr-only">Пожелания</span>
+                    <textarea
+                      value={answers.wishes}
+                      onChange={(event) => patchAnswers({ wishes: clipPodborWishes(event.target.value) })}
+                      maxLength={PODBOR_WISHES_MAX}
+                      placeholder="Например, запуск к сезону или интеграция с текущей записью"
+                      data-testid="input-podbor-wishes"
+                    />
+                  </label>
+                </section>
+              ) : null}
+
               {step === 'matching' ? (
                 <section className="podbor-matching">
                   <span className="podbor-spinner" aria-hidden="true" />
-                  <h1>Осуществляем умный подбор под Ваши цели</h1>
+                  <h1>
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={matchHeading}
+                        className="podbor-matching__heading"
+                        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.28 }}
+                      >
+                        {matchHeading}
+                      </motion.span>
+                    </AnimatePresence>
+                  </h1>
                 </section>
               ) : null}
 
@@ -489,12 +633,9 @@ export function PodborPage() {
                     <button type="button" className="podbor-card__hit" onClick={() => setDetail(currentRec)}>
                       <img src={assetUrl(currentProduct.image)} alt={currentProduct.imageAlt} />
                       <h2>{currentProduct.title}</h2>
-                      <p>{currentProduct.short}</p>
-                      <div className="podbor-card__meta">
-                        <span>{currentProduct.price}</span>
-                        <span>{currentProduct.term}</span>
-                      </div>
+                      <p>{cardWhy}</p>
                     </button>
+                    <PodborOffer price={currentProduct.price} term={currentProduct.term} />
                     <button type="button" className="podbor-btn podbor-btn--green" onClick={() => setDetail(currentRec)}>
                       Подробнее
                     </button>
@@ -578,12 +719,18 @@ export function PodborPage() {
         </div>
 
         {showFooter ? (
-          <footer className="podbor-foot">
-            {step === 'business' || step === 'goals' || step === 'scale' || step === 'budget' ? (
+          <footer className={`podbor-foot${step === 'wishes' ? ' podbor-foot--wishes' : ''}`}>
+            {step === 'business' || step === 'goals' || step === 'scale' || step === 'budget' || step === 'wishes' ? (
               <button
                 type="button"
                 className="podbor-back"
-                onClick={() => go(step === 'business' ? 'intro' : step === 'goals' ? 'business' : step === 'scale' ? 'goals' : 'scale')}
+                onClick={() => go(
+                  step === 'business' ? 'intro'
+                    : step === 'goals' ? 'business'
+                      : step === 'scale' ? 'goals'
+                        : step === 'budget' ? 'scale'
+                          : 'budget',
+                )}
               >
                 <ArrowLeft size={16} /> Назад
               </button>
@@ -607,6 +754,41 @@ export function PodborPage() {
               >
                 <ArrowRight size={18} />
               </button>
+            ) : step === 'wishes' ? (
+              <motion.button
+                type="button"
+                className={wishesFilled ? 'podbor-next' : 'podbor-skip'}
+                layout={!reduceMotion}
+                onClick={finishWishes}
+                aria-label={wishesFilled ? 'Далее' : 'Пропустить'}
+                data-testid="button-podbor-wishes-next"
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  {wishesFilled ? (
+                    <motion.span
+                      key="arrow"
+                      className="podbor-wishes-next__inner"
+                      initial={reduceMotion ? false : { opacity: 0, scale: 0.72 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={reduceMotion ? undefined : { opacity: 0, scale: 0.72 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.18 }}
+                    >
+                      <ArrowRight size={18} />
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="skip"
+                      className="podbor-wishes-next__inner"
+                      initial={reduceMotion ? false : { opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={reduceMotion ? undefined : { opacity: 0 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.18 }}
+                    >
+                      Пропустить
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
             ) : (
               <span />
             )}
@@ -622,9 +804,10 @@ export function PodborPage() {
               <DialogTitle>{getPodborProduct(detail.productId)!.title}</DialogTitle>
               <DialogDescription>{getPodborProduct(detail.productId)!.description}</DialogDescription>
               <p className="podbor-modal__why">{detail.why || fallbackWhy(detail.productId, answers)}</p>
-              <p className="podbor-modal__meta">
-                {getPodborProduct(detail.productId)!.price} · {getPodborProduct(detail.productId)!.term}
-              </p>
+              <PodborOffer
+                price={getPodborProduct(detail.productId)!.price}
+                term={getPodborProduct(detail.productId)!.term}
+              />
               <button
                 type="button"
                 className="podbor-btn podbor-btn--green"

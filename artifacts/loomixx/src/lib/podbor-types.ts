@@ -29,6 +29,10 @@ export const PODBOR_BUDGETS = [
 
 export type PodborBudgetId = (typeof PODBOR_BUDGETS)[number]['id'];
 
+export const PODBOR_WISHES_MAX = 500;
+export const PODBOR_SUGGESTED_GOALS_MAX = 6;
+export const PODBOR_SUGGESTED_GOAL_MAX = 80;
+
 export type PodborAnswers = {
   businessName: string;
   categoryId: string | null;
@@ -36,8 +40,10 @@ export type PodborAnswers = {
   customBusiness: boolean;
   goals: PodborGoalId[];
   customGoal: string;
+  suggestedGoals: string[];
   scale: PodborScaleId | null;
   budget: PodborBudgetId | null;
+  wishes: string;
 };
 
 export type PodborStep =
@@ -46,6 +52,7 @@ export type PodborStep =
   | 'goals'
   | 'scale'
   | 'budget'
+  | 'wishes'
   | 'matching'
   | 'results'
   | 'lead';
@@ -63,9 +70,28 @@ export const EMPTY_PODBOR_ANSWERS: PodborAnswers = {
   customBusiness: false,
   goals: [],
   customGoal: '',
+  suggestedGoals: [],
   scale: null,
   budget: null,
+  wishes: '',
 };
+
+export function clipPodborWishes(value: string): string {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, PODBOR_WISHES_MAX);
+}
+
+export function clipSuggestedGoals(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const goals: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const text = item.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, PODBOR_SUGGESTED_GOAL_MAX);
+    if (!text || goals.includes(text)) continue;
+    goals.push(text);
+    if (goals.length >= PODBOR_SUGGESTED_GOALS_MAX) break;
+  }
+  return goals;
+}
 
 export function needsAiMatch(answers: PodborAnswers): boolean {
   return answers.customBusiness || answers.goals.includes('other') || answers.customGoal.trim().length > 0;
