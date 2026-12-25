@@ -12,6 +12,8 @@ export type PodborMatchInput = {
   customBusiness: boolean;
   goals: string[];
   customGoal?: string;
+  suggestedGoals?: string[];
+  wishes?: string;
   scale: string;
   budget: string;
 };
@@ -130,7 +132,13 @@ export function matchPodbor(answers: PodborMatchInput): PodborMatchItem[] {
   const scores = emptyScores();
   const ceiling = PODBOR_BUDGET_CEILING[answers.budget] ?? Number.POSITIVE_INFINITY;
   const text = normalize(
-    [answers.businessName, answers.categoryTitle ?? "", answers.customGoal ?? ""].join(" "),
+    [
+      answers.businessName,
+      answers.categoryTitle ?? "",
+      answers.customGoal ?? "",
+      ...(answers.suggestedGoals ?? []),
+      answers.wishes ?? "",
+    ].join(" "),
   );
 
   addWeights(scores, CATEGORY_WEIGHTS[answers.categoryId ?? ""] ?? { landing: 5, "mini-app": 5, corporate: 4 });

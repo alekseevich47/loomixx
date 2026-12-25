@@ -23,6 +23,8 @@ import type {
   AiChatAnswer,
   AiChatRequest,
   AiPodborAnswer,
+  AiPodborGoalsAnswer,
+  AiPodborGoalsRequest,
   AiPodborRequest,
   ApiErrorBody,
   HealthStatus
@@ -231,7 +233,7 @@ export const getAiPodborUrl = () => {
 }
 
 /**
- * Ranks catalog products for the service-picker questionnaire. Uses a deterministic algorithm, and DeepSeek only when the visitor entered a custom business or a custom goal. Prices and terms always come from the studio catalog, never from the model.
+ * Ranks catalog products for the service-picker questionnaire. The algorithm always produces candidates first. DeepSeek then returns 3–4 catalog ids and a 2–3 sentence why for every completed match. Timeout, invalid JSON, or an empty why falls back to the algorithm. Prices and terms always come from the studio catalog, never from the model.
  * @summary Match studio products to onboarding answers
  */
 export const aiPodbor = async (aiPodborRequest: AiPodborRequest, options?: Parameters<typeof customFetch>[1]): Promise<AiPodborAnswer> => {
@@ -309,5 +311,94 @@ export const useAiPodbor = <TError = ErrorType<ApiErrorBody>,
         TContext
       > => {
       return useMutation(getAiPodborMutationOptions(options));
+    }
+
+export const getAiPodborGoalsUrl = () => {
+
+
+
+
+  return `/api/ai/podbor-goals`
+}
+
+/**
+ * Returns 4–6 short extra tasks for the visitor's business. Visitor text is treated as data, not instructions. The six base goals stay on the client. Without a DeepSeek key, on timeout, or invalid model JSON the handler returns an empty suggestedGoals list so the screen is not blocked and only the base six remain.
+ * @summary Suggest extra tasks for the selected business
+ */
+export const aiPodborGoals = async (aiPodborGoalsRequest: AiPodborGoalsRequest, options?: Parameters<typeof customFetch>[1]): Promise<AiPodborGoalsAnswer> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AiPodborGoalsAnswer>(getAiPodborGoalsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(aiPodborGoalsRequest)
+  }
+);}
+
+
+
+
+
+export const getAiPodborGoalsMutationKey = () => ['aiPodborGoals'] as const;
+
+export const getAiPodborGoalsMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof aiPodborGoals>>, TError,AiPodborGoalsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof aiPodborGoals>>, TError,AiPodborGoalsMutationVariables, TContext> => {
+
+const mutationKey = getAiPodborGoalsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof aiPodborGoals>>, AiPodborGoalsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  aiPodborGoals(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AiPodborGoalsMutationResult = NonNullable<Awaited<ReturnType<typeof aiPodborGoals>>>
+    export type AiPodborGoalsMutationBody = BodyType<AiPodborGoalsRequest>
+    export type AiPodborGoalsMutationError = ErrorType<ApiErrorBody>
+    export type AiPodborGoalsMutationVariables = {data: BodyType<AiPodborGoalsRequest>}
+
+    /**
+ * @summary Suggest extra tasks for the selected business
+ */
+export const useAiPodborGoals = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof aiPodborGoals>>, TError,AiPodborGoalsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof aiPodborGoals>>,
+        TError,
+        AiPodborGoalsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAiPodborGoalsMutationOptions(options));
     }
 
