@@ -13,9 +13,9 @@ import {
 import { aiChat } from '@workspace/api-client-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react';
-import { useLocation } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { AiWidgets } from '@/components/ai-widgets';
-import { parseAiAnswer } from '@/lib/ai-widgets';
+import { isInternalAiHref, parseAiAnswer } from '@/lib/ai-widgets';
 import { AI_ASK_EVENT, AI_BRIEF_EVENT, AI_OPEN_EVENT } from '@/lib/ai-bridge';
 
 export const AI_PLACEHOLDERS = [
@@ -63,6 +63,7 @@ function shuffleLoadingOrder(): number[] {
 }
 
 const SUGGESTIONS_HOME = [
+  'Не знаю, что выбрать',
   'Сколько стоит сайт?',
   'Какие сроки?',
   'Какие проекты в портфолио?',
@@ -73,10 +74,10 @@ const SUGGESTIONS_HOME = [
 const SUGGESTIONS_BY_PATH: Record<string, readonly string[]> = {
   '/': SUGGESTIONS_HOME,
   '/services': [
+    'Не знаю, что выбрать',
     'Что входит в дизайн сайта?',
     'Чем веб-приложение отличается от сайта?',
     'Делаете мобильные приложения?',
-    'Можно заказать только дизайн?',
     'Сколько стоят услуги?',
   ],
   '/projects': [
@@ -160,18 +161,12 @@ function writeAiHistory(messages: AiMessage[]) {
   }
 }
 
-const BRIEF_FORM_WIDGET = JSON.stringify([
+const PODBOR_CARD_WIDGET = JSON.stringify([
   {
-    type: 'form',
-    intent: 'brief',
-    title: 'Пара уточнений',
-    fields: [
-      { id: 'budget', label: 'Ваш бюджет?', kind: 'select', options: ['до 30 000 ₽', '30–70 000 ₽', 'от 70 000 ₽', 'пока не знаю'] },
-      { id: 'goal', label: 'Для чего продукт?', kind: 'text', placeholder: 'Заявки, продажи, имидж…' },
-      { id: 'wishes', label: 'Ваши пожелания?', kind: 'textarea', required: false },
-      { id: 'need', label: 'Выберите желаемый продукт', hint: '(если не знаете, отметьте «Не знаю» и пропустите выбор)', kind: 'checkboxes', options: ['Лендинг', 'Магазин', 'Корпоративный сайт', 'Веб-приложение', 'Не знаю'] },
-    ],
-    submitLabel: 'Отправить ответы',
+    type: 'card',
+    href: '/podbor',
+    title: 'Подбор',
+    description: 'Несколько вопросов — и рекомендации под ваш бизнес',
   },
 ]);
 
@@ -213,17 +208,59 @@ function briefConclusion(question: string): string {
   return `По вашим ответам ближе всего **${format}**, ориентир ${price}. Точный объём зависит от страниц и функций.${handoff}`;
 }
 
-export function buildAiFallbackReply(question?: string): string {
+function isPodborPath(path?: string): boolean {
+  return path === '/podbor' || Boolean(path?.startsWith('/podbor?'));
+}
+
+export function looksUnsureOfChoice(question: string): boolean {
+  const q = question.toLowerCase();
+  return /не знаю,?\s*что (выбрать|хочу|нужно)|не знаю,?\s*(какой|какое)|помоги выбрать|что выбрать|не уверен[аы]?,?\s*(что|какой|какое)|не понимаю,?\s*(что|какой)|какой (сайт|формат|вариант|продукт) (мне )?(выбрать|нужен|нужно|подойд|лучше)/.test(
+    q,
+  );
+}
+
+function answerOffersPodbor(answer: string): boolean {
+  return /(?:href"\s*:\s*"\/podbor"|]\(\/podbor(?:[?#][^)]*)?\))/.test(answer);
+}
+
+function answerHasBriefForm(answer: string): boolean {
+  return /"intent"\s*:\s*"brief"/.test(answer);
+}
+
+function podborOfferReply(): string {
+  return (
+    `Если пока неясно, что именно нужно, пройдите **Подбор** — несколько вопросов, и появятся рекомендации под ваш бизнес. Можно и просто описать задачу здесь.\n\n` +
+    `\`\`\`loomixx-ui\n${PODBOR_CARD_WIDGET}\n\`\`\``
+  );
+}
+
+function alreadyInPodborReply(): string {
+  return 'Вы уже в **Подборе**. Ответьте на вопросы на экране — так проще подобрать формат. Если удобнее словами, напишите, какой у вас бизнес и какая цель.';
+}
+
+/** Если человек не знает, что выбрать — в ответе должна быть ссылка на /podbor. */
+export function ensurePodborOffer(question: string, answer: string, path?: string): string {
+  if (question.includes('Ответы на вопросы Люмика')) return answer;
+  if (!looksUnsureOfChoice(question)) return answer;
+  if (isPodborPath(path)) {
+    if (answerHasBriefForm(answer) || !answer.trim()) return alreadyInPodborReply();
+    return answer;
+  }
+  if (answerHasBriefForm(answer)) return podborOfferReply();
+  if (answerOffersPodbor(answer)) return answer;
+  const trimmed = answer.trim();
+  if (!trimmed) return podborOfferReply();
+  return `${trimmed}\n\nЕсли хотите пройти короткий подбор:\n\n\`\`\`loomixx-ui\n${PODBOR_CARD_WIDGET}\n\`\`\``;
+}
+
+export function buildAiFallbackReply(question?: string, path?: string): string {
   const raw = question || '';
   const q = raw.toLowerCase();
   if (raw.includes('Ответы на вопросы Люмика')) {
     return briefConclusion(raw);
   }
-  if (/не знаю,?\s*что выбрать|что выбрать|помоги выбрать|какой сайт/.test(q)) {
-    return (
-      `Давайте коротко уточним задачу — так проще выбрать формат.\n\n` +
-      `\`\`\`loomixx-ui\n${BRIEF_FORM_WIDGET}\n\`\`\``
-    );
+  if (looksUnsureOfChoice(raw)) {
+    return isPodborPath(path) ? alreadyInPodborReply() : podborOfferReply();
   }
   if (/перезвон|связ|заявк|контакт|позвон|напишите мне|оставьте заявку/.test(q)) {
     return (
@@ -244,7 +281,7 @@ function normalizeAiMarkdown(text: string): string {
 
 function renderInlineMarkdown(text: string, keyPrefix: string): ReactNode[] {
   const pattern =
-    /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*]+)\*\*|(@alekseevich47|loomixx\.dev@yandex\.ru)/g;
+    /\[([^\]]+)\]\((https?:\/\/[^)\s]+|\/(?!\/)[^)\s]*)\)|\*\*([^*]+)\*\*|(@alekseevich47|loomixx\.dev@yandex\.ru)/g;
   const nodes: ReactNode[] = [];
   let last = 0;
   let match: RegExpExecArray | null;
@@ -256,11 +293,22 @@ function renderInlineMarkdown(text: string, keyPrefix: string): ReactNode[] {
     }
 
     if (match[1] && match[2]) {
-      nodes.push(
-        <a key={`${keyPrefix}-a${i++}`} href={match[2]} target="_blank" rel="noreferrer">
-          {match[1]}
-        </a>,
-      );
+      const href = match[2];
+      if (isInternalAiHref(href)) {
+        nodes.push(
+          <Link key={`${keyPrefix}-a${i++}`} href={href}>
+            {match[1]}
+          </Link>,
+        );
+      } else if (/^https?:\/\//i.test(href)) {
+        nodes.push(
+          <a key={`${keyPrefix}-a${i++}`} href={href} target="_blank" rel="noreferrer">
+            {match[1]}
+          </a>,
+        );
+      } else {
+        nodes.push(<span key={`${keyPrefix}-t${i++}`}>{match[0]}</span>);
+      }
     } else if (match[3]) {
       nodes.push(<strong key={`${keyPrefix}-b${i++}`}>{match[3]}</strong>);
     } else if (match[4] === AI_CONTACT.telegram) {
@@ -739,13 +787,14 @@ function AiPanel({ suggestions, path, autoFocus = false, seedQuestion = null, on
     blurEditable();
 
     void (async () => {
-      let answer = buildAiFallbackReply(question);
+      let answer = buildAiFallbackReply(question, path);
       try {
         const result = await aiChat({ question, path });
         answer = result.source === 'fallback' ? answer : result.answer || answer;
       } catch {
         /* fallback already set */
       }
+      answer = ensurePodborOffer(question, answer, path);
       const assistantMsg: AiMessage = { id: newAiMessageId(), role: 'assistant', text: answer };
       persistMessages([...readAiHistory(), assistantMsg]);
       setBusy(false);

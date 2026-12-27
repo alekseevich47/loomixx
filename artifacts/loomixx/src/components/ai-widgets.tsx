@@ -87,7 +87,11 @@ function WidgetCard({ widget }: { widget: AiWidgetCard }) {
   }
 
   return (
-    <Link className="ai-widget ai-widget-card" href={widget.href}>
+    <Link
+      className="ai-widget ai-widget-card"
+      href={widget.href}
+      data-testid={widget.href === '/podbor' ? 'ai-widget-card-podbor' : undefined}
+    >
       {body}
     </Link>
   );

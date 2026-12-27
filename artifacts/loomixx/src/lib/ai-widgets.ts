@@ -77,10 +77,20 @@ function asString(value: unknown, max = 500): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
+/** Внутренний путь SPA: начинается с `/`, без `//`, схемы и обратных слэшей. */
+export function isInternalAiHref(href: string): boolean {
+  return (
+    href.startsWith('/') &&
+    !href.startsWith('//') &&
+    !href.includes('\\') &&
+    !href.includes('://')
+  );
+}
+
 function sanitizeHref(raw: string): string | null {
   const href = raw.trim();
   if (!href) return null;
-  if (href.startsWith('/') && !href.startsWith('//')) return href.slice(0, 300);
+  if (isInternalAiHref(href)) return href.slice(0, 300);
   try {
     const url = new URL(href);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
