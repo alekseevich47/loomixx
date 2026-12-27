@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { HeroOrbitScene } from '@/components/hero-orbit-scene';
@@ -30,6 +30,7 @@ import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter
 import { useViewTransitionLocation } from '@/hooks/use-view-transition-location';
 import { applyRouteMeta, getRouteMeta } from '@/seo';
 import { openLumik } from '@/lib/ai-bridge';
+import { readPodborReturn, rememberPodborReturn } from '@/lib/podbor-store';
 import { reachGoal, trackPageView } from '@/lib/metrika';
 import { markHeroMediaReady } from '@/lib/hero-media-ready';
 
@@ -343,7 +344,7 @@ function Header() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (document.querySelector('[role="dialog"][data-state="open"]')) return;
-      setLocation('/');
+      setLocation(readPodborReturn());
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -440,7 +441,7 @@ function Header() {
             data-testid={isPodbor ? 'button-podbor-close' : 'button-mobile-menu'}
             onClick={() => {
               if (isPodbor) {
-                setLocation('/');
+                setLocation(readPodborReturn());
                 return;
               }
               setMenuOpen((open) => !open);
@@ -528,11 +529,19 @@ function Footer() {
 }
 
 function Shell({ children, home = false, podbor = false }: { children: ReactNode; home?: boolean; podbor?: boolean }) {
+  const shellClass = [
+    'site-shell',
+    home ? 'site-shell--home' : '',
+    podbor ? 'site-shell--podbor' : '',
+  ].filter(Boolean).join(' ');
   return (
-    <div className={home ? 'site-shell site-shell--home' : podbor ? 'site-shell site-shell--podbor' : 'site-shell'}>
+    <div className={shellClass}>
       <Header />
-      {children}
-      {home || podbor ? null : <Footer />}
+      <div className="site-shell__page" inert={podbor || undefined} aria-hidden={podbor || undefined}>
+        {children}
+        {home ? null : <Footer />}
+      </div>
+      {podbor ? <PodborPage /> : null}
       <Suspense fallback={null}><AiDock /></Suspense>
     </div>
   );
@@ -1311,12 +1320,21 @@ function SelectionBrush() {
 
 function Router() {
   const [location] = useLocation();
-  const isHome = location === '/';
   const isPodbor = location === '/podbor';
+  const pageRef = useRef(location === '/podbor' ? '/' : location);
+  if (!isPodbor) pageRef.current = location;
+  const pageLocation = isPodbor ? pageRef.current : location;
+  const isHome = pageLocation === '/';
+  const prevLocation = useRef(location);
 
   useEffect(() => {
+    if (location !== '/podbor') rememberPodborReturn(location);
     applyRouteMeta(getRouteMeta(location, projects));
     trackPageView();
+
+    const previous = prevLocation.current;
+    prevLocation.current = location;
+    const overlayToggle = location === '/podbor' || previous === '/podbor';
 
     let raf = 0;
     if (shouldFocusContactForm()) {
@@ -1327,7 +1345,7 @@ function Router() {
           });
         }
       });
-    } else {
+    } else if (!overlayToggle) {
       window.scrollTo(0, 0);
     }
 
@@ -1344,9 +1362,8 @@ function Router() {
   return (
     <RoutedErrorBoundary>
       <Shell home={isHome} podbor={isPodbor}>
-        <Switch location={location}>
+        <Switch location={pageLocation}>
           <Route path="/" component={Home} />
-          <Route path="/podbor" component={PodborPage} />
           <Route path="/services" component={Services} />
           <Route path="/projects" component={Projects} />
           <Route path="/projects/:slug">{(params) => <ProjectDetail slug={params.slug} />}</Route>

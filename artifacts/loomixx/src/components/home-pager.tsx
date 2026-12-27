@@ -105,10 +105,15 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
     if (!viewport || !moreEl) return;
 
     const isIgnoredTarget = (target: EventTarget | null) =>
-      target instanceof Element && !!target.closest('.ai-dock, .nav-links, .mobile-menu, input, textarea, select, [contenteditable="true"]');
+      document.documentElement.hasAttribute('data-podbor-step') ||
+      (target instanceof Element && !!target.closest('.ai-dock, .nav-links, .mobile-menu, .podbor-page, input, textarea, select, [contenteditable="true"]'));
 
     let lastWheelAt = 0;
     const onWheel = (event: WheelEvent) => {
+      if (document.documentElement.hasAttribute('data-podbor-step')) {
+        event.preventDefault();
+        return;
+      }
       if (isIgnoredTarget(event.target) || Math.abs(event.deltaY) < 4) return;
       const now = performance.now();
       const newGesture = now - lastWheelAt > WHEEL_GESTURE_GAP_MS;

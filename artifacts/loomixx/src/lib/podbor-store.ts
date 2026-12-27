@@ -58,3 +58,35 @@ export function clearPodborState() {
     /* private mode */
   }
 }
+
+const PODBOR_RETURN_KEY = 'loomixx-podbor-return';
+
+/** Только внутренний путь приложения: без `//`, схемы и обратных слэшей. */
+export function isSafeAppPath(path: string): boolean {
+  return (
+    path.startsWith('/') &&
+    !path.startsWith('//') &&
+    !path.includes('\\') &&
+    !path.includes('://') &&
+    path !== '/podbor'
+  );
+}
+
+export function rememberPodborReturn(path: string) {
+  if (!isSafeAppPath(path)) return;
+  try {
+    sessionStorage.setItem(PODBOR_RETURN_KEY, path);
+  } catch {
+    /* private mode */
+  }
+}
+
+export function readPodborReturn(): string {
+  try {
+    const value = sessionStorage.getItem(PODBOR_RETURN_KEY);
+    if (value && isSafeAppPath(value)) return value;
+  } catch {
+    /* private mode */
+  }
+  return '/';
+}

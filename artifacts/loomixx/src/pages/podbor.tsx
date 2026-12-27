@@ -20,6 +20,7 @@ import { fallbackWhy, matchPodbor } from '@/lib/podbor-match';
 import {
   clearPodborState,
   EMPTY_PODBOR_STATE,
+  readPodborReturn,
   readPodborState,
   writePodborState,
   type PodborState,
@@ -91,6 +92,12 @@ function pickMatchHeading(previous: string): string {
   return pool[Math.floor(Math.random() * pool.length)] ?? MATCH_HEADINGS[0];
 }
 
+const PODBOR_DESKTOP_MQ = '(min-width: 851px)';
+
+function isPodborDesktop() {
+  return typeof window !== 'undefined' && window.matchMedia(PODBOR_DESKTOP_MQ).matches;
+}
+
 function PodborOffer({ price, term }: { price: string; term: string }) {
   return (
     <div className="podbor-offer">
@@ -127,6 +134,9 @@ export function PodborPage() {
   const hydrated = useRef(false);
   const choiceLock = useRef(false);
   const choiceTimer = useRef<number | null>(null);
+  const skipMeasureRef = useRef<HTMLSpanElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const [skipWidth, setSkipWidth] = useState(108);
   const [matchHeading, setMatchHeading] = useState(MATCH_START_HEADING);
 
   const { step, answers, recommendations, selectedId } = state;
@@ -234,7 +244,7 @@ export function PodborPage() {
   }
 
   function close() {
-    setLocation('/');
+    setLocation(readPodborReturn());
   }
 
   function restart() {
@@ -450,8 +460,25 @@ export function PodborPage() {
 
   useEffect(() => () => clearChoiceTimer(), []);
 
+  useLayoutEffect(() => {
+    const width = skipMeasureRef.current?.offsetWidth;
+    if (width) setSkipWidth(width);
+  }, [step]);
+
+  useLayoutEffect(() => {
+    overlayRef.current?.focus({ preventScroll: true });
+  }, []);
+
   return (
-    <main className={`podbor-page${showDockPad ? ' podbor-page--dock' : ''}`} data-testid="page-podbor">
+    <div
+      ref={overlayRef}
+      className={`podbor-page${showDockPad ? ' podbor-page--dock' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Подбор IT-решения"
+      tabIndex={-1}
+      data-testid="page-podbor"
+    >
       <div className="podbor-frame">
         <div className="podbor-body">
           <AnimatePresence mode="wait">
@@ -721,10 +748,11 @@ export function PodborPage() {
 
               {step === 'results' && currentProduct && currentRec ? (
                 <section className="podbor-results">
-                  <h1>Мы подобрали для вас решение</h1>
+                  <h1>Мы подобрали для Вас решения</h1>
                   <article
                     className="podbor-card"
                     onPointerDown={(event) => {
+                      if (event.pointerType === 'mouse' && isPodborDesktop()) return;
                       pointerX.current = event.clientX;
                     }}
                     onPointerUp={(event) => {
@@ -732,6 +760,9 @@ export function PodborPage() {
                       const delta = event.clientX - pointerX.current;
                       pointerX.current = null;
                       if (Math.abs(delta) > 40) shiftCarousel(delta < 0 ? 1 : -1);
+                    }}
+                    onPointerCancel={() => {
+                      pointerX.current = null;
                     }}
                   >
                     <div className="podbor-card__badges">
@@ -744,9 +775,33 @@ export function PodborPage() {
                       <p>{cardWhy}</p>
                     </button>
                     <PodborOffer price={currentProduct.price} term={currentProduct.term} />
-                    <button type="button" className="podbor-btn podbor-btn--green" onClick={() => setDetail(currentRec)}>
-                      Подробнее
-                    </button>
+                    <div className="podbor-results__nav">
+                      <button
+                        type="button"
+                        className="podbor-btn podbor-btn--green podbor-results__shift"
+                        onClick={() => shiftCarousel(-1)}
+                        aria-label="Предыдущее решение"
+                        data-testid="button-podbor-prev"
+                      >
+                        <ArrowLeft size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        className="podbor-btn podbor-btn--green podbor-results__more"
+                        onClick={() => setDetail(currentRec)}
+                      >
+                        Подробнее
+                      </button>
+                      <button
+                        type="button"
+                        className="podbor-btn podbor-btn--green podbor-results__shift"
+                        onClick={() => shiftCarousel(1)}
+                        aria-label="Следующее решение"
+                        data-testid="button-podbor-next-rec"
+                      >
+                        <ArrowRight size={18} />
+                      </button>
+                    </div>
                   </article>
                   <div className="podbor-dots" aria-hidden="true">
                     {recommendations.map((item, index) => (
@@ -826,7 +881,8 @@ export function PodborPage() {
         </div>
 
         {showFooter ? (
-          <footer className={`podbor-foot${step === 'wishes' ? ' podbor-foot--wishes' : ''}`}>
+          <footer className="podbor-foot">
+            <span ref={skipMeasureRef} className="podbor-wishes-action__measure" aria-hidden="true">Пропустить</span>
             {step === 'business' || step === 'goals' || step === 'scale' || step === 'budget' || step === 'wishes' ? (
               <button
                 type="button"
@@ -864,8 +920,10 @@ export function PodborPage() {
             ) : step === 'wishes' ? (
               <motion.button
                 type="button"
-                className={wishesFilled ? 'podbor-next' : 'podbor-skip'}
-                layout={!reduceMotion}
+                className={`podbor-wishes-action${wishesFilled ? ' is-next' : ''}`}
+                initial={false}
+                animate={{ width: wishesFilled ? 44 : skipWidth }}
+                transition={{ duration: reduceMotion ? 0 : 0.22, delay: reduceMotion ? 0 : 0.1, ease: [0.22, 1, 0.36, 1] }}
                 onClick={finishWishes}
                 aria-label={wishesFilled ? 'Далее' : 'Пропустить'}
                 data-testid="button-podbor-wishes-next"
@@ -875,10 +933,10 @@ export function PodborPage() {
                     <motion.span
                       key="arrow"
                       className="podbor-wishes-next__inner"
-                      initial={reduceMotion ? false : { opacity: 0, scale: 0.72 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={reduceMotion ? undefined : { opacity: 0, scale: 0.72 }}
-                      transition={{ duration: reduceMotion ? 0 : 0.18 }}
+                      initial={reduceMotion ? false : { opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={reduceMotion ? undefined : { opacity: 0 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.12 }}
                     >
                       <ArrowRight size={18} />
                     </motion.span>
@@ -889,7 +947,7 @@ export function PodborPage() {
                       initial={reduceMotion ? false : { opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={reduceMotion ? undefined : { opacity: 0 }}
-                      transition={{ duration: reduceMotion ? 0 : 0.18 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.12 }}
                     >
                       Пропустить
                     </motion.span>
@@ -941,7 +999,7 @@ export function PodborPage() {
           </DialogClose>
         </DialogContent>
       </Dialog>
-    </main>
+    </div>
   );
 }
 
