@@ -86,6 +86,7 @@ router.post("/ai/podbor", async (req, res) => {
     items: ranked.items.map((item) => ({
       productId: item.productId,
       why: item.why,
+      details: item.details,
       score: item.score,
     })),
     source: ranked.source,

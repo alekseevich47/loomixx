@@ -44,7 +44,7 @@ export declare const AiChatResponse: zod.ZodObject<{
     source: "deepseek" | "fallback";
 }>;
 /**
- * Ranks catalog products for the service-picker questionnaire. The algorithm always produces candidates first. DeepSeek then returns 3–4 catalog ids and a 2–3 sentence why for every completed match. Timeout, invalid JSON, or an empty why falls back to the algorithm. Prices and terms always come from the studio catalog, never from the model.
+ * Ranks catalog products for the service-picker questionnaire. The algorithm always produces candidates first. DeepSeek then returns 3–4 catalog ids, a 2–3 sentence why for the card, and a longer details text about solution functionality for the preview. Timeout, invalid JSON, or an empty why falls back to the algorithm. Prices and terms always come from the studio catalog, never from the model.
  * @summary Match studio products to onboarding answers
  */
 export declare const aiPodborBodyBusinessNameMax = 120;
@@ -91,19 +91,23 @@ export declare const AiPodborBody: zod.ZodObject<{
     wishes?: string | undefined;
 }>;
 export declare const aiPodborResponseItemsItemWhyMax = 700;
+export declare const aiPodborResponseItemsItemDetailsMax = 1400;
 export declare const aiPodborResponseItemsMax = 5;
 export declare const AiPodborResponse: zod.ZodObject<{
     items: zod.ZodArray<zod.ZodObject<{
         productId: zod.ZodEnum<["landing", "corporate", "shop", "mini-app", "android", "web-crm", "ai-bot", "support"]>;
         why: zod.ZodString;
+        details: zod.ZodString;
         score: zod.ZodOptional<zod.ZodNumber>;
     }, "strip", zod.ZodTypeAny, {
         productId: "landing" | "corporate" | "shop" | "mini-app" | "android" | "web-crm" | "ai-bot" | "support";
         why: string;
+        details: string;
         score?: number | undefined;
     }, {
         productId: "landing" | "corporate" | "shop" | "mini-app" | "android" | "web-crm" | "ai-bot" | "support";
         why: string;
+        details: string;
         score?: number | undefined;
     }>, "many">;
     source: zod.ZodEnum<["deepseek", "algorithm"]>;
@@ -112,6 +116,7 @@ export declare const AiPodborResponse: zod.ZodObject<{
     items: {
         productId: "landing" | "corporate" | "shop" | "mini-app" | "android" | "web-crm" | "ai-bot" | "support";
         why: string;
+        details: string;
         score?: number | undefined;
     }[];
 }, {
@@ -119,6 +124,7 @@ export declare const AiPodborResponse: zod.ZodObject<{
     items: {
         productId: "landing" | "corporate" | "shop" | "mini-app" | "android" | "web-crm" | "ai-bot" | "support";
         why: string;
+        details: string;
         score?: number | undefined;
     }[];
 }>;

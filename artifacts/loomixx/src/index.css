@@ -3065,8 +3065,7 @@ html.dark .podbor-card { background:hsl(var(--card)); }
   width:100%; flex:1 1 240px; min-height:220px; height:auto;
   object-fit:cover; border-radius:16px; background:#eef3e4;
 }
-.podbor-modal img { width:100%; height:220px; object-fit:cover; border-radius:16px; background:#eef3e4; }
-html.dark .podbor-card img, html.dark .podbor-modal img { background:hsl(var(--muted)); }
+html.dark .podbor-card img { background:hsl(var(--muted)); }
 .podbor-card h2 { margin:12px 0 6px; font:700 22px/1.15 var(--app-font-display); letter-spacing:-.04em; }
 .podbor-card p { margin:0; color:hsl(var(--muted-foreground)); font-size:14px; line-height:1.45; }
 .podbor-offer {
@@ -3133,9 +3132,55 @@ html.dark .podbor-dots i.is-on { background:var(--lime); }
 .podbor-float:focus-within input::placeholder, .podbor-float.is-filled input::placeholder { color:transparent; }
 .podbor-consent { margin:2px 0 0; }
 .podbor-error { margin:0; color:hsl(var(--destructive)); font-size:13px; }
-.podbor-modal { max-width:420px; border-radius:24px; }
-.podbor-modal__why { margin:0; font-size:14px; line-height:1.45; }
+.podbor-modal {
+  max-width:420px; width:min(420px, calc(100vw - 24px)); max-height:min(86vh, 820px);
+  padding:0; gap:0; overflow:hidden; border-radius:24px;
+  display:flex; flex-direction:column;
+}
+.podbor-modal > button.absolute {
+  top:12px; right:12px; z-index:6;
+  width:36px; height:36px; padding:0;
+  display:grid; place-items:center;
+  border-radius:50%; border:1px solid rgba(32,38,51,.12);
+  background:#fff; color:#202633; opacity:1;
+  box-shadow:0 4px 14px rgba(20,24,28,.14);
+}
+.podbor-modal > button.absolute:hover { opacity:1; background:#fff; }
+.podbor-modal > button.absolute:focus { outline:none; box-shadow:0 0 0 2px hsl(var(--ring)), 0 4px 14px rgba(20,24,28,.14); }
+html.dark .podbor-modal > button.absolute { background:#fff; color:#202633; }
 .podbor-modal-overlay { background:rgba(20,24,28,.46); }
+.podbor-detail { flex:1 1 auto; min-height:0; overflow:hidden; touch-action:pan-y; }
+.podbor-detail.is-dragging { touch-action:none; }
+.podbor-detail__track { display:flex; width:300%; height:100%; will-change:transform; }
+.podbor-detail__track.is-single { width:100%; }
+.podbor-detail__track.is-animating { transition:transform .28s cubic-bezier(.22,1,.36,1); }
+.podbor-detail__slide {
+  width:33.3333%; flex:0 0 33.3333%; min-width:0;
+  overflow-y:auto; padding:18px 18px 20px;
+  display:flex; flex-direction:column; gap:10px;
+}
+.podbor-detail__track.is-single .podbor-detail__slide { width:100%; flex-basis:100%; }
+.podbor-detail__cover, .podbor-detail__shots img {
+  width:100%; object-fit:cover; border-radius:16px; background:#eef3e4;
+}
+.podbor-detail__cover { height:200px; }
+.podbor-detail__shots { display:grid; gap:8px; }
+.podbor-detail__shots.is-pair { grid-template-columns:1fr 1fr; }
+.podbor-detail__shots img { height:112px; }
+.podbor-detail__title, .podbor-modal h2 { margin:4px 0 0; font:700 22px/1.15 var(--app-font-display); letter-spacing:-.04em; }
+.podbor-detail__why, .podbor-modal__details, .podbor-detail__section p {
+  margin:0; font-size:14px; line-height:1.5; color:hsl(var(--muted-foreground));
+}
+.podbor-modal__details { color:hsl(var(--foreground)); }
+.podbor-detail__section { display:grid; gap:8px; margin-top:4px; }
+.podbor-detail__section h3 {
+  margin:0; font:600 12px/1.2 var(--app-font-mono); letter-spacing:.04em;
+  text-transform:uppercase; color:hsl(var(--muted-foreground));
+}
+html.dark .podbor-detail__cover, html.dark .podbor-detail__shots img { background:hsl(var(--muted)); }
+@media (prefers-reduced-motion: reduce) {
+  .podbor-detail__track.is-animating { transition:none; }
+}
 @media (min-width:851px) {
   .podbor-page {
     display:grid; place-items:center;
@@ -3159,7 +3204,8 @@ html.dark .podbor-dots i.is-on { background:var(--lime); }
   .podbor-intro h1, .podbor-leadform h1 { font-size:24px; }
   .podbor-success, .podbor-success__ring, .podbor-success svg { width:72px; height:72px; }
   .podbor-card img { min-height:168px; flex-basis:168px; }
-  .podbor-modal img { height:180px; }
+  .podbor-detail__cover { height:160px; }
+  .podbor-detail__shots img { height:96px; }
   .podbor-btn { min-height:46px; }
 }
 @media (max-width:620px) {

@@ -55,7 +55,7 @@ export declare const useAiChat: <TError = ErrorType<ApiErrorBody>, TContext = un
 }) => UseMutationResult<Awaited<ReturnType<typeof aiChat>>, TError, AiChatMutationVariables, TContext>;
 export declare const getAiPodborUrl: () => string;
 /**
- * Ranks catalog products for the service-picker questionnaire. The algorithm always produces candidates first. DeepSeek then returns 3–4 catalog ids and a 2–3 sentence why for every completed match. Timeout, invalid JSON, or an empty why falls back to the algorithm. Prices and terms always come from the studio catalog, never from the model.
+ * Ranks catalog products for the service-picker questionnaire. The algorithm always produces candidates first. DeepSeek then returns 3–4 catalog ids, a 2–3 sentence why for the card, and a longer details text about solution functionality for the preview. Timeout, invalid JSON, or an empty why falls back to the algorithm. Prices and terms always come from the studio catalog, never from the model.
  * @summary Match studio products to onboarding answers
  */
 export declare const aiPodbor: (aiPodborRequest: AiPodborRequest, options?: Parameters<typeof customFetch>[1]) => Promise<AiPodborAnswer>;

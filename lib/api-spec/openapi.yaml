@@ -73,8 +73,9 @@ paths:
       description: >
         Ranks catalog products for the service-picker questionnaire.
         The algorithm always produces candidates first. DeepSeek then
-        returns 3–4 catalog ids and a 2–3 sentence why for every completed
-        match. Timeout, invalid JSON, or an empty why falls back to the
+        returns 3–4 catalog ids, a 2–3 sentence why for the card, and a
+        longer details text about solution functionality for the preview.
+        Timeout, invalid JSON, or an empty why falls back to the
         algorithm. Prices and terms always come from the studio catalog,
         never from the model.
       requestBody:
@@ -265,6 +266,7 @@ components:
       required:
         - productId
         - why
+        - details
       properties:
         productId:
           type: string
@@ -273,6 +275,10 @@ components:
           type: string
           minLength: 1
           maxLength: 700
+        details:
+          type: string
+          minLength: 1
+          maxLength: 1400
         score:
           type: number
     AiPodborAnswer:

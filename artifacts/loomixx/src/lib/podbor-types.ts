@@ -61,6 +61,7 @@ export type PodborStep =
 export type PodborRecommendation = {
   productId: string;
   why: string;
+  details?: string;
   score: number;
 };
 

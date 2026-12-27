@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { PodborDetailDeck } from '@/components/podbor/podbor-detail-deck';
 import { GoalIcon, ScaleIcon } from '@/components/podbor/podbor-icons';
 import { PodborRing } from '@/components/podbor/podbor-ring';
 import { openLumik } from '@/lib/ai-bridge';
@@ -345,6 +346,7 @@ export function PodborPage() {
       items = result.items.map((item) => ({
         productId: item.productId,
         why: item.why,
+        details: item.details,
         score: item.score ?? 0,
       }));
     } catch {
@@ -383,6 +385,19 @@ export function PodborPage() {
   function shiftCarousel(dir: number) {
     if (!recommendations.length) return;
     setCarousel((index) => (index + dir + recommendations.length) % recommendations.length);
+  }
+
+  function openDetail(rec: PodborRecommendation) {
+    const next = recommendations.findIndex((item) => item.productId === rec.productId);
+    if (next >= 0) setCarousel(next);
+    setDetail(rec);
+  }
+
+  function showDetailAt(next: number) {
+    const rec = recommendations[next];
+    if (!rec) return;
+    setCarousel(next);
+    setDetail(rec);
   }
 
   async function submitLead(event: FormEvent<HTMLFormElement>) {
@@ -769,7 +784,7 @@ export function PodborPage() {
                       {currentProduct.id === 'mini-app' ? <span className="podbor-badge podbor-badge--hit">Хит</span> : null}
                       {carousel === 0 ? <span className="podbor-badge podbor-badge--rec">Рекомендуем</span> : null}
                     </div>
-                    <button type="button" className="podbor-card__hit" onClick={() => setDetail(currentRec)}>
+                    <button type="button" className="podbor-card__hit" onClick={() => openDetail(currentRec)}>
                       <img src={assetUrl(currentProduct.image)} alt={currentProduct.imageAlt} />
                       <h2>{currentProduct.title}</h2>
                       <p>{cardWhy}</p>
@@ -788,7 +803,7 @@ export function PodborPage() {
                       <button
                         type="button"
                         className="podbor-btn podbor-btn--green podbor-results__more"
-                        onClick={() => setDetail(currentRec)}
+                        onClick={() => openDetail(currentRec)}
                       >
                         Подробнее
                       </button>
@@ -963,27 +978,20 @@ export function PodborPage() {
 
       <Dialog open={Boolean(detail)} onOpenChange={(open) => { if (!open) setDetail(null); }}>
         <DialogContent className="podbor-modal" overlayClassName="podbor-modal-overlay" data-testid="dialog-podbor-detail">
-          {detail && isPodborProductId(detail.productId) ? (
-            <>
-              <img src={assetUrl(getPodborProduct(detail.productId)!.image)} alt={getPodborProduct(detail.productId)!.imageAlt} />
-              <DialogTitle>{getPodborProduct(detail.productId)!.title}</DialogTitle>
-              <DialogDescription>{getPodborProduct(detail.productId)!.description}</DialogDescription>
-              <p className="podbor-modal__why">{detail.why || fallbackWhy(detail.productId, answers)}</p>
-              <PodborOffer
-                price={getPodborProduct(detail.productId)!.price}
-                term={getPodborProduct(detail.productId)!.term}
-              />
-              <button
-                type="button"
-                className="podbor-btn podbor-btn--green"
-                onClick={() => {
-                  patch({ selectedId: detail.productId, step: 'lead' });
-                  setDetail(null);
-                }}
-              >
-                Выбрать это решение
-              </button>
-            </>
+          {detail && recommendations.length ? (
+            <PodborDetailDeck
+              recommendations={recommendations}
+              index={carousel}
+              answers={answers}
+              reduceMotion={reduceMotion}
+              assetUrl={assetUrl}
+              offer={({ price, term }) => <PodborOffer price={price} term={term} />}
+              onIndex={showDetailAt}
+              onChoose={(productId) => {
+                patch({ selectedId: productId, step: 'lead' });
+                setDetail(null);
+              }}
+            />
           ) : (
             <DialogTitle>Решение</DialogTitle>
           )}

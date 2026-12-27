@@ -136,6 +136,11 @@ export interface AiPodborItem {
        * @maxLength 700
        */
     why: string;
+    /**
+       * @minLength 1
+       * @maxLength 1400
+       */
+    details: string;
     score?: number;
 }
 export type AiPodborAnswerSource = typeof AiPodborAnswerSource[keyof typeof AiPodborAnswerSource];

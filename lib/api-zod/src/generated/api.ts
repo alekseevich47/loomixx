@@ -39,7 +39,7 @@ export const AiChatResponse = zod.object({
 
 
 /**
- * Ranks catalog products for the service-picker questionnaire. The algorithm always produces candidates first. DeepSeek then returns 3–4 catalog ids and a 2–3 sentence why for every completed match. Timeout, invalid JSON, or an empty why falls back to the algorithm. Prices and terms always come from the studio catalog, never from the model.
+ * Ranks catalog products for the service-picker questionnaire. The algorithm always produces candidates first. DeepSeek then returns 3–4 catalog ids, a 2–3 sentence why for the card, and a longer details text about solution functionality for the preview. Timeout, invalid JSON, or an empty why falls back to the algorithm. Prices and terms always come from the studio catalog, never from the model.
  * @summary Match studio products to onboarding answers
  */
 export const aiPodborBodyBusinessNameMax = 120;
@@ -76,6 +76,8 @@ export const AiPodborBody = zod.object({
 
 export const aiPodborResponseItemsItemWhyMax = 700;
 
+export const aiPodborResponseItemsItemDetailsMax = 1400;
+
 export const aiPodborResponseItemsMax = 5;
 
 
@@ -84,6 +86,7 @@ export const AiPodborResponse = zod.object({
   "items": zod.array(zod.object({
   "productId": zod.enum(['landing', 'corporate', 'shop', 'mini-app', 'android', 'web-crm', 'ai-bot', 'support']),
   "why": zod.string().min(1).max(aiPodborResponseItemsItemWhyMax),
+  "details": zod.string().min(1).max(aiPodborResponseItemsItemDetailsMax),
   "score": zod.number().optional()
 })).min(1).max(aiPodborResponseItemsMax),
   "source": zod.enum(['deepseek', 'algorithm'])
