@@ -11,13 +11,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { PodborDetailDeck } from '@/components/podbor/podbor-detail-deck';
+import { PodborResultsDeck } from '@/components/podbor/podbor-results-deck';
 import { GoalIcon, ScaleIcon } from '@/components/podbor/podbor-icons';
 import { PodborRing } from '@/components/podbor/podbor-ring';
 import { openLumik } from '@/lib/ai-bridge';
 import { getPodborProduct, isPodborProductId } from '@/lib/podbor-catalog';
 import { searchPodborBusinesses } from '@/lib/podbor-businesses';
 import { fetchPodborSuggestedGoals } from '@/lib/podbor-suggested-goals';
-import { fallbackWhy, matchPodbor } from '@/lib/podbor-match';
+import { matchPodbor } from '@/lib/podbor-match';
 import {
   clearPodborState,
   EMPTY_PODBOR_STATE,
@@ -93,12 +94,6 @@ function pickMatchHeading(previous: string): string {
   return pool[Math.floor(Math.random() * pool.length)] ?? MATCH_HEADINGS[0];
 }
 
-const PODBOR_DESKTOP_MQ = '(min-width: 851px)';
-
-function isPodborDesktop() {
-  return typeof window !== 'undefined' && window.matchMedia(PODBOR_DESKTOP_MQ).matches;
-}
-
 function PodborOffer({ price, term }: { price: string; term: string }) {
   return (
     <div className="podbor-offer">
@@ -130,7 +125,6 @@ export function PodborPage() {
   const [consent, setConsent] = useState(false);
   const otherRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const pointerX = useRef<number | null>(null);
   const matchLock = useRef(false);
   const hydrated = useRef(false);
   const choiceLock = useRef(false);
@@ -382,11 +376,6 @@ export function PodborPage() {
     void runMatch(nextAnswers);
   }
 
-  function shiftCarousel(dir: number) {
-    if (!recommendations.length) return;
-    setCarousel((index) => (index + dir + recommendations.length) % recommendations.length);
-  }
-
   function openDetail(rec: PodborRecommendation) {
     const next = recommendations.findIndex((item) => item.productId === rec.productId);
     if (next >= 0) setCarousel(next);
@@ -449,10 +438,6 @@ export function PodborPage() {
   const showFooter =
     step === 'business' || step === 'goals' || step === 'scale' || step === 'budget' || step === 'wishes';
   const wishesFilled = answers.wishes.trim().length > 0;
-  const cardWhy = currentRec
-    ? currentRec.why || fallbackWhy(currentRec.productId, answers) || currentProduct?.short || ''
-    : '';
-
   useEffect(() => {
     if (step !== 'matching') {
       setMatchHeading(MATCH_START_HEADING);
@@ -764,60 +749,16 @@ export function PodborPage() {
               {step === 'results' && currentProduct && currentRec ? (
                 <section className="podbor-results">
                   <h1>Мы подобрали для Вас решения</h1>
-                  <article
-                    className="podbor-card"
-                    onPointerDown={(event) => {
-                      if (event.pointerType === 'mouse' && isPodborDesktop()) return;
-                      pointerX.current = event.clientX;
-                    }}
-                    onPointerUp={(event) => {
-                      if (pointerX.current == null) return;
-                      const delta = event.clientX - pointerX.current;
-                      pointerX.current = null;
-                      if (Math.abs(delta) > 40) shiftCarousel(delta < 0 ? 1 : -1);
-                    }}
-                    onPointerCancel={() => {
-                      pointerX.current = null;
-                    }}
-                  >
-                    <div className="podbor-card__badges">
-                      {currentProduct.id === 'mini-app' ? <span className="podbor-badge podbor-badge--hit">Хит</span> : null}
-                      {carousel === 0 ? <span className="podbor-badge podbor-badge--rec">Рекомендуем</span> : null}
-                    </div>
-                    <button type="button" className="podbor-card__hit" onClick={() => openDetail(currentRec)}>
-                      <img src={assetUrl(currentProduct.image)} alt={currentProduct.imageAlt} />
-                      <h2>{currentProduct.title}</h2>
-                      <p>{cardWhy}</p>
-                    </button>
-                    <PodborOffer price={currentProduct.price} term={currentProduct.term} />
-                    <div className="podbor-results__nav">
-                      <button
-                        type="button"
-                        className="podbor-btn podbor-btn--green podbor-results__shift"
-                        onClick={() => shiftCarousel(-1)}
-                        aria-label="Предыдущее решение"
-                        data-testid="button-podbor-prev"
-                      >
-                        <ArrowLeft size={18} />
-                      </button>
-                      <button
-                        type="button"
-                        className="podbor-btn podbor-btn--green podbor-results__more"
-                        onClick={() => openDetail(currentRec)}
-                      >
-                        Подробнее
-                      </button>
-                      <button
-                        type="button"
-                        className="podbor-btn podbor-btn--green podbor-results__shift"
-                        onClick={() => shiftCarousel(1)}
-                        aria-label="Следующее решение"
-                        data-testid="button-podbor-next-rec"
-                      >
-                        <ArrowRight size={18} />
-                      </button>
-                    </div>
-                  </article>
+                  <PodborResultsDeck
+                    recommendations={recommendations}
+                    index={carousel}
+                    answers={answers}
+                    reduceMotion={reduceMotion}
+                    assetUrl={assetUrl}
+                    offer={({ price, term }) => <PodborOffer price={price} term={term} />}
+                    onIndex={setCarousel}
+                    onOpen={openDetail}
+                  />
                   <div className="podbor-dots" aria-hidden="true">
                     {recommendations.map((item, index) => (
                       <i key={item.productId} className={index === carousel ? 'is-on' : ''} />
