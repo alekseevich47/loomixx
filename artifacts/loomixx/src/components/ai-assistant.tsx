@@ -1125,20 +1125,37 @@ export function AiDock() {
     const root = () => dockRef.current;
     const insideDock = (target: EventTarget | null) =>
       target instanceof Node && !!root()?.contains(target);
+    const KEYBOARD_GUARD_MS = 900;
+    let keyboardGuardUntil = 0;
+    const armKeyboardGuard = () => {
+      keyboardGuardUntil = Date.now() + KEYBOARD_GUARD_MS;
+    };
+    const dockHoldsFocus = () => insideDock(document.activeElement);
+    const keyboardBusy = () => dockHoldsFocus() || Date.now() < keyboardGuardUntil;
 
     const onPointerDown = (event: PointerEvent) => {
       if (!insideDock(event.target)) setOpen(false);
     };
 
     const onWheel = (event: WheelEvent) => {
-      if (insideDock(event.target)) return;
+      if (insideDock(event.target) || keyboardBusy()) return;
       if (Math.abs(event.deltaY) < 4 && Math.abs(event.deltaX) < 4) return;
       setOpen(false);
     };
 
     const onScroll = (event: Event) => {
-      if (insideDock(event.target)) return;
+      if (insideDock(event.target) || keyboardBusy()) return;
       setOpen(false);
+    };
+
+    const onFocusIn = (event: FocusEvent) => {
+      if (insideDock(event.target)) armKeyboardGuard();
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (insideDock(event.target)) armKeyboardGuard();
+    };
+    const onViewportShift = () => {
+      if (dockHoldsFocus() || Date.now() < keyboardGuardUntil) armKeyboardGuard();
     };
 
     let touchStartY = Number.NaN;
@@ -1150,22 +1167,31 @@ export function AiDock() {
       touchStartY = event.touches[0].clientY;
     };
     const onTouchMove = (event: TouchEvent) => {
+      if (keyboardBusy()) return;
       if (Number.isNaN(touchStartY) || event.touches.length !== 1) return;
       if (Math.abs(event.touches[0].clientY - touchStartY) < 14) return;
       setOpen(false);
     };
 
     document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
     window.addEventListener('wheel', onWheel, { capture: true, passive: true });
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
     window.addEventListener('touchmove', onTouchMove, { capture: true, passive: true });
+    window.visualViewport?.addEventListener('resize', onViewportShift);
+    window.visualViewport?.addEventListener('scroll', onViewportShift);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
       window.removeEventListener('wheel', onWheel, { capture: true });
       window.removeEventListener('scroll', onScroll, { capture: true });
       window.removeEventListener('touchstart', onTouchStart, { capture: true });
       window.removeEventListener('touchmove', onTouchMove, { capture: true });
+      window.visualViewport?.removeEventListener('resize', onViewportShift);
+      window.visualViewport?.removeEventListener('scroll', onViewportShift);
     };
   }, [open]);
 

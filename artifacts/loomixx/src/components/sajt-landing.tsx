@@ -4,6 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Link } from 'wouter';
 import { FaqList } from '@/components/home-faq';
 import { TBankPaymentBlock } from '@/components/tbank-offers';
+import { useTapActivate } from '@/hooks/use-tap-activate';
 import { askLumik, LUMIK_CHOOSE_QUESTION } from '@/lib/ai-bridge';
 import { PRICES, type Landing } from '@/landings';
 
@@ -197,8 +198,13 @@ function ProductCard({
   onToggle: () => void;
 }) {
   const reduceMotion = useReducedMotion();
+  const tap = useTapActivate(onToggle);
   return (
-    <article className={`sajt-product${open ? ' is-open' : ''}`} style={sajtProductOrbStyle(product.id)}>
+    <article
+      className={`sajt-product${open ? ' is-open' : ''}`}
+      style={sajtProductOrbStyle(product.id)}
+      {...tap}
+    >
       <div className="sajt-product__art">
         <img src={`${ASSET_BASE}${product.image}`} alt={product.imageAlt} width={493} height={326} loading="lazy" decoding="async" />
       </div>
@@ -213,7 +219,10 @@ function ProductCard({
           aria-expanded={open}
           aria-controls={`sajt-product-${product.id}`}
           data-testid={`sajt-product-${product.id}`}
-          onClick={onToggle}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggle();
+          }}
         >
           <ArrowDown size={16} aria-hidden="true" />
           <span className="sr-only">{open ? 'Свернуть описание' : 'Показать подробности'}</span>

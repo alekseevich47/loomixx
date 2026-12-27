@@ -1,8 +1,8 @@
 export const PODBOR_STORE = 'loomixx-podbor';
 
 export const PODBOR_GOALS = [
-  { id: 'launch', label: 'Запустить сервис с нуля' },
-  { id: 'update', label: 'Обновить текущий проект' },
+  { id: 'launch', label: 'Запустить IT-решение с нуля' },
+  { id: 'update', label: 'Обновить текущее IT-решение' },
   { id: 'clients', label: 'Привлекать больше клиентов' },
   { id: 'automate', label: 'Автоматизировать рутину и процессы' },
   { id: 'service', label: 'Улучшить сервис для клиентов' },

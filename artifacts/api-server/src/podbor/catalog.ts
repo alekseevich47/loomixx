@@ -33,8 +33,8 @@ export function isPodborProductId(value: string): value is PodborProductId {
 }
 
 export const PODBOR_GOAL_LABELS: Record<string, string> = {
-  launch: "Запустить сервис с нуля",
-  update: "Обновить текущий проект",
+  launch: "Запустить IT-решение с нуля",
+  update: "Обновить текущее IT-решение",
   clients: "Привлекать больше клиентов",
   automate: "Автоматизировать рутину и процессы",
   service: "Улучшить сервис для клиентов",
