@@ -3133,9 +3133,10 @@ html.dark .podbor-dots i.is-on { background:var(--lime); }
 .podbor-consent { margin:2px 0 0; }
 .podbor-error { margin:0; color:hsl(var(--destructive)); font-size:13px; }
 .podbor-modal {
-  max-width:420px; width:min(420px, calc(100vw - 24px)); max-height:min(86vh, 820px);
+  max-width:420px; width:min(420px, calc(100vw - 24px));
+  height:min(86vh, 820px); max-height:min(86vh, 820px);
   padding:0; gap:0; overflow:hidden; border-radius:24px;
-  display:flex; flex-direction:column;
+  display:flex !important; flex-direction:column;
 }
 .podbor-modal > button.absolute {
   top:12px; right:12px; z-index:6;
@@ -3149,7 +3150,7 @@ html.dark .podbor-dots i.is-on { background:var(--lime); }
 .podbor-modal > button.absolute:focus { outline:none; box-shadow:0 0 0 2px hsl(var(--ring)), 0 4px 14px rgba(20,24,28,.14); }
 html.dark .podbor-modal > button.absolute { background:#fff; color:#202633; }
 .podbor-modal-overlay { background:rgba(20,24,28,.46); }
-.podbor-detail { flex:1 1 auto; min-height:0; overflow:hidden; touch-action:pan-y; }
+.podbor-detail { flex:1 1 auto; min-height:0; height:100%; overflow:hidden; touch-action:pan-y; }
 .podbor-detail.is-dragging { touch-action:none; }
 .podbor-detail__track { display:flex; width:300%; height:100%; will-change:transform; }
 .podbor-detail__track.is-single { width:100%; }

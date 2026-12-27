@@ -148,7 +148,7 @@ export function PodborDetailDeck({
         style={{
           transform: count < 2
             ? 'none'
-            : `translateX(calc(-100% + ${drag}px))`,
+            : `translateX(calc(-33.3333% + ${drag}px))`,
         }}
       >
         {slides.map((offset) => {
