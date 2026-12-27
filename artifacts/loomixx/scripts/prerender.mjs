@@ -73,8 +73,8 @@ function writePage(relFile, html) {
   fs.writeFileSync(file, html);
 }
 
-// Splash, cookie и FAB Люмика рисует клиент — в SSR их нет, а без этих узлов
-// beasties не возьмёт их CSS в инлайн. Классы на <html> тоже ставит рантайм.
+// Splash, cookie, FAB Люмика и слой selection-brush рисует клиент — в SSR их нет,
+// а без этих узлов beasties не возьмёт их CSS в инлайн. Классы на <html> тоже ставит рантайм.
 const CRITICAL_STUB = [
   '<div id="critical-stub" hidden>',
   '<!--critical-stub-->',
@@ -92,6 +92,7 @@ const CRITICAL_STUB = [
   '<div class="ai-dock ai-dock--center ai-dock--home">',
   '<button type="button" class="ai-fab"><span class="ai-fab-disk"><span class="ai-brand-mark ai-brand-mark--slime">l</span></span></button>',
   '</div>',
+  '<svg class="selection-brush-layer" aria-hidden="true"></svg>',
   '<!--/critical-stub-->',
   '</div>',
 ].join('');
@@ -106,7 +107,7 @@ const beasties = new Beasties({
   preloadFonts: false,
   compress: true,
   logLevel: 'warn',
-  allowRules: [/^:root$/, /^\.dark$/],
+  allowRules: [/^:root$/, /^\.dark$/, /\.selection-brush-layer/],
 });
 
 function withCriticalContext(html) {
