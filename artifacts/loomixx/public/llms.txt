@@ -1,0 +1,47 @@
+# Loomixx
+
+> Независимая продуктовая студия из Кемерово. Проектируем и разрабатываем сайты, веб-приложения и CRM, мини-приложения для Telegram и MAX, Android-приложения и AI-ассистентов. Работаем по России и с русскоязычными клиентами за рубежом.
+
+Base URL: https://loomixx.ru/
+
+Сайт на русском. Заявки: форма на /contact, финал /podbor и виджеты ассистента Люмика. Почта: loomixx.dev@yandex.ru.
+Цены на посадочных — ориентир «от»; после обсуждения задачи сумма может быть ниже.
+Юридическое лицо: ИП Кабенюк Николай Алексеевич, ИНН 420550689204, ОГРНИП 326420500035890.
+
+## Основные страницы
+
+- [Главная](https://loomixx.ru/): студия, FAQ, как устроена работа
+- [Услуги](https://loomixx.ru/services): направления, сроки и ориентиры по стоимости
+- [Подбор IT-решения](https://loomixx.ru/podbor): анкета из 5 вопросов и рекомендации
+- [Проекты](https://loomixx.ru/projects): рабочие продукты и концепции
+- [О студии](https://loomixx.ru/about): подход, формат работы, Кемерово
+- [Контакт](https://loomixx.ru/contact): заявка на проект
+- [Разработка в Кемерово](https://loomixx.ru/kemerovo): локальная посадочная, встречи в Кемерово и Кузбассе
+
+## Услуги
+
+- [Сайты и лендинги](https://loomixx.ru/services/sajt): лендинг / визитка от 15 000 ₽, корпоративный сайт от 35 000 ₽, магазин от 30 000 ₽; простой лендинг 1–2 недели
+- [Мини-приложения для Telegram и MAX](https://loomixx.ru/services/mini-app): запись, заказы, каталог, абонементы; от 40 000 ₽, срок 2–4 недели; одно приложение для обеих платформ
+- [Приложения для Android](https://loomixx.ru/services/android): Kotlin и Jetpack Compose, RuStore или APK; от 50 000 ₽, срок 2–4 недели
+- [Веб-приложения и CRM](https://loomixx.ru/services/veb-prilozheniya): кабинеты, запись, админки; веб-приложение / ЛК от 50 000 ₽, CRM от 50 000 ₽
+- [AI-ассистенты и чат-боты](https://loomixx.ru/services/ai-assistant): сайт, Telegram, MAX; чат-бот от 25 000 ₽, AI-ассистент от 35 000 ₽; пример — Люмик на этом сайте
+- [Сопровождение](https://loomixx.ru/services/soprovozhdenie): поддержка серверов от 5 000 ₽/мес, SEO от 5 000 ₽
+
+## Проекты
+
+- [Теннисная секция](https://loomixx.ru/projects/tennis): мини-приложение в Telegram и MAX — запись, абонементы, лента, турниры, рейтинг
+- [Estetic Smile](https://loomixx.ru/projects/estetic-smile): многостраничный сайт стоматологии
+- [Заметки](https://loomixx.ru/projects/notes): Android-приложение с голосовыми заметками, RuStore
+- [Сайт студии Loomixx](https://loomixx.ru/projects/loomixx): этот сайт и встроенный AI-ассистент Люмик
+
+## Документы
+
+- [Политика персональных данных](https://loomixx.ru/privacy)
+- [Согласие на обработку ПД](https://loomixx.ru/consent)
+- [Публичная оферта](https://loomixx.ru/offer)
+- [Sitemap](https://loomixx.ru/sitemap.xml)
+- [Резюме основателя](https://resume.loomixx.ru/)
+
+## Optional
+
+- [Robots.txt](https://loomixx.ru/robots.txt): правила обхода; /api/ закрыт
