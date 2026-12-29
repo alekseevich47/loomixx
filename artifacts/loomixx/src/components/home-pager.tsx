@@ -110,10 +110,7 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
 
     let lastWheelAt = 0;
     const onWheel = (event: WheelEvent) => {
-      if (document.documentElement.hasAttribute('data-podbor-step')) {
-        event.preventDefault();
-        return;
-      }
+      if (document.documentElement.hasAttribute('data-podbor-step')) return;
       if (isIgnoredTarget(event.target) || Math.abs(event.deltaY) < 4) return;
       const now = performance.now();
       const newGesture = now - lastWheelAt > WHEEL_GESTURE_GAP_MS;

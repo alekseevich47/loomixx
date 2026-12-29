@@ -20,6 +20,7 @@ import { CookieBanner } from '@/components/cookie-banner';
 import { AboutSlime } from '@/components/about-slime';
 import { LegalDocPage } from '@/components/legal-doc-page';
 import { PodborPage } from '@/pages/podbor';
+import NotFoundPage from '@/pages/not-found';
 import { LANDINGS, PRICES, findLanding, type Landing } from '@/landings';
 import { SajtLanding } from '@/components/sajt-landing';
 import { LEGAL, LEGAL_DOCS } from '@/legal';
@@ -1044,7 +1045,12 @@ function LandingPage({ landing }: { landing: Landing }) {
 }
 
 function NotFound() {
-  return <main className="container-wide notfound"><div><div className="notfound-code">404</div><h1>Эта страница потерялась.</h1><p>Похоже, такой страницы нет. Можно вернуться к проектам или начать сначала.</p><Link href="/" className="hero-cta" data-testid="link-not-found-home">На главную <ArrowRight size={16} /></Link></div></main>;
+  const [location, setLocation] = useLocation();
+  useEffect(() => {
+    const path = (location.split('?')[0] ?? '/').replace(/\/+$/, '') || '/';
+    if (path !== '/404') setLocation('/404', { replace: true });
+  }, [location, setLocation]);
+  return <NotFoundPage />;
 }
 
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
@@ -1384,6 +1390,7 @@ function Router() {
           {LANDINGS.map((landing) => (
             <Route key={landing.path} path={landing.path}>{() => <LandingPage landing={landing} />}</Route>
           ))}
+          <Route path="/404" component={NotFound} />
           <Route component={NotFound} />
         </Switch>
       </Shell>

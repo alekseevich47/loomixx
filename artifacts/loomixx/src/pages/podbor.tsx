@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { AiScrollBox, useAiScrollRail } from '@/components/ai-scroll-box';
 import { PodborDetailDeck } from '@/components/podbor/podbor-detail-deck';
 import { PodborResultsDeck } from '@/components/podbor/podbor-results-deck';
 import { GoalIcon, ScaleIcon } from '@/components/podbor/podbor-icons';
@@ -119,6 +120,7 @@ export function PodborPage() {
   const [extraGoals, setExtraGoals] = useState<string[]>([]);
   const [carousel, setCarousel] = useState(0);
   const [detail, setDetail] = useState<PodborRecommendation | null>(null);
+  const [askClose, setAskClose] = useState(false);
   const [lead, setLead] = useState<LeadStatus>({ state: 'idle' });
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
@@ -135,6 +137,7 @@ export function PodborPage() {
   const [matchHeading, setMatchHeading] = useState(MATCH_START_HEADING);
 
   const { step, answers, recommendations, selectedId } = state;
+  const wishesRail = useAiScrollRail(`${step}:${answers.wishes}`);
   const searching = query.trim().length >= 2;
   const groups = useMemo(() => searchPodborBusinesses(query), [query]);
   const visibleExtraGoals = useMemo(() => {
@@ -240,6 +243,11 @@ export function PodborPage() {
 
   function close() {
     setLocation(readPodborReturn());
+  }
+
+  function requestCloseFromOutside() {
+    if (!window.matchMedia('(min-width: 851px)').matches) return;
+    setAskClose(true);
   }
 
   function restart() {
@@ -478,8 +486,20 @@ export function PodborPage() {
       aria-label="Подбор IT-решения"
       tabIndex={-1}
       data-testid="page-podbor"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) requestCloseFromOutside();
+      }}
     >
       <div className="podbor-frame">
+        <button
+          type="button"
+          className="podbor-close"
+          aria-label="Закрыть подбор"
+          data-testid="button-podbor-close-desktop"
+          onClick={close}
+        >
+          <X size={18} />
+        </button>
         <div className="podbor-body">
           <AnimatePresence mode="wait">
             <motion.div
@@ -553,7 +573,7 @@ export function PodborPage() {
                       </span>
                     )}
                   </div>
-                  <div className="podbor-scroll" hidden={!searching}>
+                  <AiScrollBox className="podbor-scroll" hidden={!searching} syncKey={`${query}:${groups.length}`}>
                     {groups.map((group) => (
                       <div key={group.categoryId} className="podbor-group">
                         <h2>{group.categoryTitle}</h2>
@@ -577,7 +597,7 @@ export function PodborPage() {
                     >
                       Не нашли нужного? Продолжить с «{query.trim()}»
                     </button>
-                  </div>
+                  </AiScrollBox>
                 </section>
               ) : null}
 
@@ -585,7 +605,7 @@ export function PodborPage() {
                 <section className="podbor-goals">
                   <h1>Какие задачи вам нужно решить?</h1>
                   <p className="podbor-lead">Выберите один или несколько вариантов</p>
-                  <div className="podbor-scroll">
+                  <AiScrollBox className="podbor-scroll" syncKey={`${visibleExtraGoals.length}:${editingOther}:${answers.goals.join(',')}`}>
                     {PODBOR_GOALS.filter((goal) => goal.id !== 'other').map((goal) => {
                       const active = answers.goals.includes(goal.id);
                       return (
@@ -657,7 +677,7 @@ export function PodborPage() {
                         <i className="podbor-check" />
                       </button>
                     )}
-                  </div>
+                  </AiScrollBox>
                 </section>
               ) : null}
 
@@ -665,7 +685,7 @@ export function PodborPage() {
                 <section className="podbor-scale">
                   <h1>Какой у вас масштаб бизнеса?</h1>
                   <p className="podbor-lead">Это поможет подобрать оптимальное решение</p>
-                  <div className="podbor-scroll">
+                  <AiScrollBox className="podbor-scroll" syncKey="scale">
                     {PODBOR_SCALES.map((item) => (
                       <button
                         key={item.id}
@@ -683,7 +703,7 @@ export function PodborPage() {
                         </i>
                       </button>
                     ))}
-                  </div>
+                  </AiScrollBox>
                 </section>
               ) : null}
 
@@ -691,7 +711,7 @@ export function PodborPage() {
                 <section className="podbor-budget">
                   <h1>Какой бюджет вы рассматриваете?</h1>
                   <p className="podbor-lead">Это поможет предложить выгодное решение</p>
-                  <div className="podbor-scroll">
+                  <AiScrollBox className="podbor-scroll" syncKey="budget">
                     {PODBOR_BUDGETS.map((item) => (
                       <button
                         key={item.id}
@@ -705,7 +725,7 @@ export function PodborPage() {
                         </i>
                       </button>
                     ))}
-                  </div>
+                  </AiScrollBox>
                 </section>
               ) : null}
 
@@ -713,15 +733,29 @@ export function PodborPage() {
                 <section className="podbor-wishes">
                   <h1>Ваши пожелания</h1>
                   <p className="podbor-lead">Можно написать пожелания, если они есть.</p>
-                  <label className="podbor-wishes__field">
+                  <label className="podbor-wishes__field ai-scroll-host">
                     <span className="sr-only">Пожелания</span>
                     <textarea
+                      ref={wishesRail.setViewportRef}
+                      className="ai-scroll-viewport"
                       value={answers.wishes}
-                      onChange={(event) => patchAnswers({ wishes: clipPodborWishes(event.target.value) })}
+                      onChange={(event) => {
+                        patchAnswers({ wishes: clipPodborWishes(event.target.value) });
+                        wishesRail.sync();
+                      }}
+                      onScroll={wishesRail.sync}
                       maxLength={PODBOR_WISHES_MAX}
                       placeholder="Например, запуск к сезону или интеграция с текущей записью"
                       data-testid="input-podbor-wishes"
                     />
+                    {wishesRail.thumb.visible ? (
+                      <div className="ai-scroll-rail" aria-hidden="true">
+                        <div
+                          className="ai-scroll-thumb"
+                          style={{ height: wishesRail.thumb.height, transform: `translateY(${wishesRail.thumb.top}px)` }}
+                        />
+                      </div>
+                    ) : null}
                   </label>
                 </section>
               ) : null}
@@ -936,6 +970,17 @@ export function PodborPage() {
           ) : (
             <DialogTitle>Решение</DialogTitle>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={askClose} onOpenChange={setAskClose}>
+        <DialogContent className="lead-success-dialog lead-success-dialog--podbor" overlayClassName="lead-success-overlay" data-testid="dialog-podbor-close">
+          <DialogTitle className="lead-success-dialog__title">Закрыть подбор?</DialogTitle>
+          <DialogDescription className="lead-success-dialog__text">Ответы сохранятся — можно вернуться и продолжить.</DialogDescription>
+          <div className="podbor-close-ask">
+            <button type="button" className="podbor-btn podbor-btn--light" onClick={() => setAskClose(false)}>Остаться</button>
+            <button type="button" className="hero-cta lead-success-dialog__cta" onClick={close} data-testid="button-podbor-close-confirm">Закрыть</button>
+          </div>
         </DialogContent>
       </Dialog>
 

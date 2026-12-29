@@ -1,23 +1,51 @@
-import { Card, CardContent } from '@/components/ui/card';
-import { AlertCircle } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { Link } from 'wouter';
+import { NotFoundLumik } from '@/components/not-found-lumik';
+import { openLumik } from '@/lib/ai-bridge';
 
-export default function NotFound() {
+const ASSET_BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+
+export default function NotFoundPage() {
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50">
-      <Card className="w-full max-w-md mx-4">
-        <CardContent className="pt-6">
-          <div className="flex mb-4 gap-2">
-            <AlertCircle className="h-8 w-8 text-red-500" />
-            <h1 className="text-2xl font-bold text-gray-900">
-              404 Page Not Found
-            </h1>
-          </div>
-
-          <p className="mt-4 text-sm text-gray-600">
-            Did you forget to add the page to the router?
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+    <main className="container-wide notfound">
+      <div className="notfound-code" aria-hidden="true">
+        <span className="notfound-digit">4</span>
+        <NotFoundLumik />
+        <span className="notfound-digit">4</span>
+      </div>
+      <h1>
+        Ууупс.. Такая страница не{' '}
+        <span className="notfound-title-end">
+          найдена
+          <img
+            className="notfound-emoji"
+            src={`${ASSET_BASE}assets/emoji/1f622.png`}
+            alt=""
+            width={36}
+            height={36}
+            decoding="async"
+          />
+        </span>
+      </h1>
+      <p className="notfound-lead">Кажется, кто-то допустил ошибку, мы постараемся с этим разобраться</p>
+      <p className="notfound-chat">
+        Но Вы можете пообщаться со мной
+        <button
+          type="button"
+          className="notfound-chat__mark"
+          aria-label="Открыть чат с Люмиком"
+          data-testid="button-not-found-lumik"
+          onClick={() => openLumik()}
+        >
+          <span className="ai-brand-mark" aria-hidden="true">
+            l
+          </span>
+        </button>
+        в чате ниже
+      </p>
+      <Link href="/" className="hero-cta" data-testid="link-not-found-home">
+        На главную <ArrowRight size={16} />
+      </Link>
+    </main>
   );
 }

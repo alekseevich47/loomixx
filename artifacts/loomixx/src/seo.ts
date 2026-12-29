@@ -64,7 +64,7 @@ export const STATIC_ROUTES: RouteMeta[] = [
 export const NOT_FOUND_META: RouteMeta = {
   path: '/404',
   title: 'Страница не найдена | Loomixx',
-  description: DEFAULT_DESCRIPTION,
+  description: 'Ууупс.. Такая страница не найдена. Вернитесь на главную или напишите Люмику в чате.',
 };
 
 function trimDescription(text: string, max = 160) {
