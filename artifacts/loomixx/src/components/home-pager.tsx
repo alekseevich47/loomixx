@@ -108,6 +108,11 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
       document.documentElement.hasAttribute('data-podbor-step') ||
       (target instanceof Element && !!target.closest('.ai-dock, .nav-links, .mobile-menu, .podbor-page, input, textarea, select, [contenteditable="true"]'));
 
+    const hasLiveSelection = () => {
+      const selection = window.getSelection();
+      return Boolean(selection && !selection.isCollapsed);
+    };
+
     let lastWheelAt = 0;
     const onWheel = (event: WheelEvent) => {
       if (document.documentElement.hasAttribute('data-podbor-step')) return;
@@ -149,7 +154,7 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
     let pulling = false;
 
     const onTouchStart = (event: TouchEvent) => {
-      if (busyRef.current || isIgnoredTarget(event.target) || event.touches.length !== 1) {
+      if (busyRef.current || isIgnoredTarget(event.target) || event.touches.length !== 1 || hasLiveSelection()) {
         tracking = false;
         return;
       }
@@ -161,6 +166,11 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
 
     const onTouchMove = (event: TouchEvent) => {
       if (!tracking) return;
+      if (hasLiveSelection()) {
+        tracking = false;
+        pulling = false;
+        return;
+      }
       dy = event.touches[0].clientY - startY;
       if (pageRef.current === 0) {
         event.preventDefault();

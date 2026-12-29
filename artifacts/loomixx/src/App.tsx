@@ -1062,6 +1062,25 @@ type SelectionRect = { left: number; top: number; right: number; bottom: number 
 type BrushPoint = { x: number; y: number };
 type BrushPath = { d: string; kind: 'body' | 'wisp' };
 
+function selectionNodeElement(node: Node | null): Element | null {
+  if (!node) return null;
+  return node instanceof Element ? node : node.parentElement;
+}
+
+/** На главной выделяется только контент с вычисленным user-select ≠ none. */
+function isHomeSelectionBlocked(selection: Selection): boolean {
+  const range = selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+  const nodes = [selection.anchorNode, selection.focusNode, range?.startContainer ?? null, range?.endContainer ?? null];
+  return nodes.every((node) => {
+    const el = selectionNodeElement(node);
+    if (!el) return true;
+    if (!el.closest('.site-shell--home')) return false;
+    const style = getComputedStyle(el);
+    const userSelect = style.userSelect || style.getPropertyValue('-webkit-user-select');
+    return userSelect === 'none';
+  });
+}
+
 function brushNoise(index: number, n: number) {
   const x = Math.sin((index + 1) * 12.9898 + n * 78.233) * 43758.5453;
   return x - Math.floor(x);
@@ -1214,17 +1233,12 @@ function SelectionBrush() {
           return;
         }
 
-        // Главная: brush только для текста в AI-чате; иначе сбрасываем выделение
-        const homeShell = document.querySelector('.site-shell--home');
-        if (homeShell) {
-          const node = selection.anchorNode;
-          const el = node instanceof Element ? node : node?.parentElement;
-          if (!el?.closest('.ai-msg, .ai-input')) {
-            selection.removeAllRanges();
-            document.documentElement.classList.remove('selection-brush-active');
-            setPaths([]);
-            return;
-          }
+        // Главная: обычный текст и AI можно выделять; заголовки, кнопки, видео — нет
+        if (document.querySelector('.site-shell--home') && isHomeSelectionBlocked(selection)) {
+          selection.removeAllRanges();
+          document.documentElement.classList.remove('selection-brush-active');
+          setPaths([]);
+          return;
         }
 
         const rects = Array.from(selection.getRangeAt(0).getClientRects())

@@ -183,9 +183,22 @@ html.splash-reveal .site-shell {
 .site-shell--home.site-shell--podbor { height:100dvh;max-height:100dvh; }
 .site-shell--home .ai-msg,
 .site-shell--home .ai-msg *,
-.site-shell--home .ai-input {
+.site-shell--home .ai-input,
+.site-shell--home .hero-copy,
+.site-shell--home .hero-path,
+.site-shell--home .home-faq__head .page-lead,
+.site-shell--home .faq-item__body,
+.site-shell--home .cta-band p,
+.site-shell--home .footer-blurb,
+.site-shell--home .footer-legal,
+.site-shell--home .footer-bottom {
   user-select:text;
   -webkit-user-select:text;
+}
+/* Заголовки, кнопки/ссылки, медиа — без выделения; AI-текст выше по специфичности */
+.site-shell--home :is(h1, h2, h3, h4, button, a, video, img, svg, .hero-cta, .hero-art, .home-more-dots, .faq-item__q, .faq-item__link, .tbank-sticker) {
+  user-select:none;
+  -webkit-user-select:none;
 }
 .home-main { height:calc(100dvh - 82px);max-height:calc(100dvh - 82px);overflow:visible; }
 /* Главная = два экрана: hero и «Вопросы и ответы»; переключение — HomePager (transform, без нативного скролла страницы) */
@@ -203,8 +216,6 @@ html.splash-reveal .site-shell {
   overflow-y:auto;
   overscroll-behavior:contain;
   background:hsl(var(--background));
-  user-select:text;
-  -webkit-user-select:text;
   outline:none;
   scrollbar-width:thin;
 }
