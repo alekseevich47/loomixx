@@ -59,6 +59,12 @@ export const STATIC_ROUTES: RouteMeta[] = [
     title: doc.metaTitle,
     description: doc.metaDescription,
   })),
+  {
+    path: '/rassrochka',
+    title: 'Рассрочка от Т-Банка | Loomixx',
+    description:
+      'Условия рассрочки Т-Банка для оплаты услуг Loomixx: обязательная информация по 353-ФЗ, документы банка и порядок оформления.',
+  },
 ];
 
 export const NOT_FOUND_META: RouteMeta = {

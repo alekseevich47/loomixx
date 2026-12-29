@@ -1,7 +1,12 @@
+import { ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { TBANK_DISCLAIMER, TBANK_OFFERS, type TBankOffer } from '@/tbank';
+import { TBANK_DISCLAIMER, TBANK_INSTALLMENT_DISCLAIMER, TBANK_OFFERS, type TBankOffer } from '@/tbank';
+
+function isSafeOfferHref(href: string) {
+  return href.startsWith('/') && !href.startsWith('//') && !href.includes('\\') && !href.includes('://');
+}
 
 /** Стикеры «Рассрочка» и «Кэшбэк 20%»; клик — окно с условиями. */
 export function TBankOffers({ className = '' }: { className?: string }) {
@@ -31,6 +36,17 @@ export function TBankOffers({ className = '' }: { className?: string }) {
               <DialogDescription className="tbank-dialog__summary">{active.summary}</DialogDescription>
               <div className="tbank-dialog__body">
                 {active.details.map((paragraph) => <p key={paragraph.slice(0, 40)}>{paragraph}</p>)}
+                {active.id === 'installment' ? <p>{TBANK_INSTALLMENT_DISCLAIMER}</p> : null}
+                {active.link && isSafeOfferHref(active.link.href) ? (
+                  <Link
+                    href={active.link.href}
+                    className="faq-item__link"
+                    data-testid="link-tbank-installment"
+                    onClick={() => setActive(null)}
+                  >
+                    {active.link.label} <ArrowUpRight size={14} />
+                  </Link>
+                ) : null}
               </div>
               <p className="tbank-dialog__note">{TBANK_DISCLAIMER}</p>
             </>

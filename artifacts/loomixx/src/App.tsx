@@ -21,6 +21,7 @@ import { AboutSlime } from '@/components/about-slime';
 import { LegalDocPage } from '@/components/legal-doc-page';
 import { PodborPage } from '@/pages/podbor';
 import NotFoundPage from '@/pages/not-found';
+import InstallmentPage from '@/pages/installment';
 import { LANDINGS, PRICES, findLanding, type Landing } from '@/landings';
 import { SajtLanding } from '@/components/sajt-landing';
 import { LEGAL, LEGAL_DOCS } from '@/legal';
@@ -522,7 +523,7 @@ function Footer() {
       <div className="footer-links">
         <div className="footer-col"><strong>Услуги</strong>{LANDINGS.map((landing) => <Link key={landing.path} href={landing.path}>{landing.name}</Link>)}</div>
         <div className="footer-col"><strong>Навигация</strong><Link href="/services">Услуги</Link><Link href="/projects">Проекты</Link><Link href="/about">Студия</Link><a href={RESUME_URL} target="_blank" rel="noreferrer">Резюме</a></div>
-        <div className="footer-col"><strong>Документы</strong><Link href="/privacy">Политика ПД</Link><Link href="/consent">Согласие</Link><Link href="/offer">Оферта</Link><Link href={CONTACT_HREF}>Обсудить задачу</Link></div>
+        <div className="footer-col"><strong>Документы</strong><Link href="/privacy">Политика ПД</Link><Link href="/consent">Согласие</Link><Link href="/offer">Оферта</Link><Link href="/rassrochka">Рассрочка</Link><Link href={CONTACT_HREF}>Обсудить задачу</Link></div>
       </div>
     </div>
     <div className="footer-bottom"><span>© Loomixx · {LEGAL.shortName}</span><span>Сделано с вниманием к деталям</span></div>
@@ -905,7 +906,7 @@ function Contact() {
     }
   }
   return <main className="container-wide"><section className="page-hero"><Eyebrow>Обсудим вашу задачу</Eyebrow><h1>С чего начнём<br /><em>вместе?</em></h1><p className="page-lead">Пара строк о вашей идее — и мы поймём, чем можем помочь. Никаких обязательств, только предметный разговор.</p></section>
-    <section className="contact-layout"><div className="contact-info"><h2>Можно начать просто.</h2><p>Не обязательно приходить с готовым техническим заданием. Достаточно рассказать, что хочется изменить или создать.</p><div className="contact-meta"><span>Что происходит дальше</span><strong>Ответим в течение рабочего дня и предложим короткий созвон.</strong></div><div className="contact-meta"><span>Можно написать напрямую</span><p><a href={`mailto:${LEAD_EMAIL}`}>{LEAD_EMAIL}</a></p></div><div className="contact-meta"><span>Исполнитель</span><p>{LEGAL.fullName}<br />ИНН {LEGAL.inn}<br />ОГРНИП {LEGAL.ogrnip}</p></div><div className="contact-meta"><span>Оплата для клиентов Т-Банка</span><p>Рассрочка до 12 месяцев и кэшбэк 20% — нажмите на стикер, чтобы узнать условия. Не является публичной офертой — условия в <Link href="/offer">оферте</Link>.</p><TBankOffers /></div></div>
+    <section className="contact-layout"><div className="contact-info"><h2>Можно начать просто.</h2><p>Не обязательно приходить с готовым техническим заданием. Достаточно рассказать, что хочется изменить или создать.</p><div className="contact-meta"><span>Что происходит дальше</span><strong>Ответим в течение рабочего дня и предложим короткий созвон.</strong></div><div className="contact-meta"><span>Можно написать напрямую</span><p><a href={`mailto:${LEAD_EMAIL}`}>{LEAD_EMAIL}</a></p></div><div className="contact-meta"><span>Исполнитель</span><p>{LEGAL.fullName}<br />ИНН {LEGAL.inn}<br />ОГРНИП {LEGAL.ogrnip}</p></div><div className="contact-meta"><span>Оплата для клиентов Т-Банка</span><p>Мы сотрудничаем с банком «Т-Банк»: рассрочка и кэшбэк 20%. Нажмите на стикер, чтобы узнать условия, или откройте <Link href="/rassrochka">условия рассрочки</Link>. Не является публичной офертой — условия услуг в <Link href="/offer">оферте</Link>.</p><TBankOffers /></div></div>
       <form id={CONTACT_FORM_ID} className="contact-form" tabIndex={-1} onSubmit={handleSubmit} data-testid="form-contact"><div className="form-row"><div className="field"><label htmlFor="name">Как к вам обращаться</label><input id="name" name="name" required placeholder="Ваше имя" data-testid="input-contact-name" /></div><div className="field"><label htmlFor="contact">Почта, телефон или Telegram</label><input id="contact" name="contact" required maxLength={200} placeholder="name@example.com или @username" data-testid="input-contact-email" /></div></div>
         <div className="field"><label htmlFor="kind">Что хотите создать</label><select id="kind" name="kind" defaultValue="" required data-testid="select-contact-project"><option value="" disabled>Выберите направление</option><option>Сайт или лендинг</option><option>Мини-приложение (Telegram / MAX)</option><option>Приложение для Android</option><option>Веб-приложение или CRM</option><option>AI-ассистент или чат-бот</option><option>Пока не уверен(а)</option></select></div>
         <div className="field"><label htmlFor="message">Коротко о задаче</label><textarea id="message" name="message" required maxLength={4000} placeholder="Идея, контекст или вопрос — как удобно." data-testid="input-contact-message" /></div>
@@ -1081,6 +1082,53 @@ function isHomeSelectionBlocked(selection: Selection): boolean {
   });
 }
 
+function clipRect(rect: SelectionRect, clip: SelectionRect): SelectionRect | null {
+  const next = {
+    left: Math.max(rect.left, clip.left),
+    top: Math.max(rect.top, clip.top),
+    right: Math.min(rect.right, clip.right),
+    bottom: Math.min(rect.bottom, clip.bottom),
+  };
+  if (next.right - next.left < 2 || next.bottom - next.top < 2) return null;
+  return next;
+}
+
+function isClippingOverflow(el: Element) {
+  const style = getComputedStyle(el);
+  return [style.overflow, style.overflowX, style.overflowY].some(
+    (value) => value === 'hidden' || value === 'clip' || value === 'auto' || value === 'scroll',
+  );
+}
+
+/** Обрезаем мазок по шапке и overflow-предкам, чтобы выделение не «висело» поверх UI. */
+function selectionClipBox(range: Range): SelectionRect {
+  const header = document.querySelector('.topbar');
+  const headerBottom = header instanceof HTMLElement ? header.getBoundingClientRect().bottom : 0;
+  let clip: SelectionRect = {
+    left: 0,
+    top: Math.max(0, headerBottom),
+    right: window.innerWidth,
+    bottom: window.innerHeight,
+  };
+
+  const starts = [selectionNodeElement(range.startContainer), selectionNodeElement(range.endContainer)];
+  const seen = new Set<Element>();
+  for (const start of starts) {
+    let el: Element | null = start;
+    while (el) {
+      if (!seen.has(el) && (isClippingOverflow(el) || el.classList.contains('faq-item__clip'))) {
+        seen.add(el);
+        const box = el.getBoundingClientRect();
+        const next = clipRect(clip, { left: box.left, top: box.top, right: box.right, bottom: box.bottom });
+        if (!next) return { left: 0, top: 0, right: 0, bottom: 0 };
+        clip = next;
+      }
+      el = el.parentElement;
+    }
+  }
+  return clip;
+}
+
 function brushNoise(index: number, n: number) {
   const x = Math.sin((index + 1) * 12.9898 + n * 78.233) * 43758.5453;
   return x - Math.floor(x);
@@ -1241,14 +1289,22 @@ function SelectionBrush() {
           return;
         }
 
-        const rects = Array.from(selection.getRangeAt(0).getClientRects())
+        const range = selection.getRangeAt(0);
+        const clip = selectionClipBox(range);
+        const rects = Array.from(range.getClientRects())
           .filter((rect) => rect.width > 1 && rect.height > 1)
-          .map((rect) => ({
-            left: rect.left,
-            top: rect.top,
-            right: rect.right,
-            bottom: rect.bottom,
-          }))
+          .map((rect) =>
+            clipRect(
+              {
+                left: rect.left,
+                top: rect.top,
+                right: rect.right,
+                bottom: rect.bottom,
+              },
+              clip,
+            ),
+          )
+          .filter((rect): rect is SelectionRect => rect !== null)
           .sort((a, b) => a.top - b.top || a.left - b.left);
 
         const lines: SelectionRect[] = [];
@@ -1267,7 +1323,8 @@ function SelectionBrush() {
         }
 
         if (lines.length === 0) {
-          document.documentElement.classList.remove('selection-brush-active');
+          // Выделение живо, но целиком ушло под шапку / в закрытый аккордион — мазок прячем, native ::selection не возвращаем
+          document.documentElement.classList.add('selection-brush-active');
           setPaths([]);
           return;
         }
@@ -1278,13 +1335,28 @@ function SelectionBrush() {
       });
     };
 
-    document.addEventListener('selectionchange', updateBrush);
+    let follow = 0;
+    const followSelection = () => {
+      cancelAnimationFrame(follow);
+      const selection = document.getSelection();
+      if (!selection || selection.isCollapsed) return;
+      updateBrush();
+      follow = requestAnimationFrame(followSelection);
+    };
+
+    const onSelectionChange = () => {
+      updateBrush();
+      followSelection();
+    };
+
+    document.addEventListener('selectionchange', onSelectionChange);
     window.addEventListener('resize', updateBrush);
     window.addEventListener('scroll', updateBrush, true);
 
     return () => {
       cancelAnimationFrame(frame);
-      document.removeEventListener('selectionchange', updateBrush);
+      cancelAnimationFrame(follow);
+      document.removeEventListener('selectionchange', onSelectionChange);
       window.removeEventListener('resize', updateBrush);
       window.removeEventListener('scroll', updateBrush, true);
       document.documentElement.classList.remove('selection-brush-active');
@@ -1401,6 +1473,7 @@ function Router() {
           {LEGAL_DOCS.map((doc) => (
             <Route key={doc.path} path={doc.path}>{() => <LegalDocPage doc={doc} />}</Route>
           ))}
+          <Route path="/rassrochka" component={InstallmentPage} />
           {LANDINGS.map((landing) => (
             <Route key={landing.path} path={landing.path}>{() => <LandingPage landing={landing} />}</Route>
           ))}
