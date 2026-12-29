@@ -184,6 +184,24 @@ export function useSwipeDeck({
     endSession(event.pointerId);
   };
 
+  const onLostPointerCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // Touch даёт implicit capture цели (кнопка/картинка). Когда viewport
+    // забирает capture, lostpointercapture всплывает с потомка и раньше
+    // обрывал свайп сразу после порога 10px.
+    if (event.target !== event.currentTarget) return;
+    const active = session.current;
+    if (!active || active.id !== event.pointerId) return;
+    if (event.buttons !== 0 && active.axis === 'h') {
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        /* pointer already gone */
+      }
+      return;
+    }
+    endSession(event.pointerId);
+  };
+
   const consumeClick = () => {
     if (!suppressClick.current) return false;
     suppressClick.current = false;
@@ -201,7 +219,7 @@ export function useSwipeDeck({
       onPointerMove,
       onPointerUp,
       onPointerCancel: onPointerUp,
-      onLostPointerCapture: onPointerUp,
+      onLostPointerCapture,
     },
   };
 }

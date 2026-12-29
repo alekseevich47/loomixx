@@ -73,7 +73,7 @@ export function PodborDetailDeck({
               className="podbor-detail__slide"
               aria-hidden={!active}
             >
-              <img className="podbor-detail__cover" src={assetUrl(product.image)} alt={product.imageAlt} />
+              <img className="podbor-detail__cover" src={assetUrl(product.image)} alt={product.imageAlt} draggable={false} />
               <h2 className="podbor-detail__title">{product.title}</h2>
               <p className="podbor-detail__why">{why}</p>
               <p className="podbor-modal__details">{details}</p>
@@ -82,7 +82,7 @@ export function PodborDetailDeck({
                   <h3>{section.title}</h3>
                   <div className={`podbor-detail__shots${section.images.length > 1 ? ' is-pair' : ''}`}>
                     {section.images.map((image) => (
-                      <img key={image.src} src={assetUrl(image.src)} alt={image.alt} loading="lazy" decoding="async" />
+                      <img key={image.src} src={assetUrl(image.src)} alt={image.alt} loading="lazy" decoding="async" draggable={false} />
                     ))}
                   </div>
                   <p>{section.text}</p>

@@ -76,7 +76,7 @@ export function PodborResultsDeck({
                 tabIndex={active ? 0 : -1}
                 onClick={() => openIfTap(rec)}
               >
-                <img src={assetUrl(product.image)} alt={product.imageAlt} />
+                <img src={assetUrl(product.image)} alt={product.imageAlt} draggable={false} />
                 <h2>{product.title}</h2>
                 <p>{why}</p>
               </button>
