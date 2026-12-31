@@ -18,18 +18,26 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * Sends a user question to DeepSeek with studio system prompt + knowledge. Falls back to contact redirect when the model is unavailable.
+ * Sends a user question to DeepSeek with studio system prompt + knowledge and optional prior turns from the current browser session. Falls back to contact redirect when the model is unavailable.
  * @summary Ask the studio AI assistant
  */
 export const aiChatBodyQuestionMax = 2000;
 
 export const aiChatBodyPathMax = 200;
 
+export const aiChatBodyHistoryItemTextMax = 4000;
+
+export const aiChatBodyHistoryMax = 20;
+
 
 
 export const AiChatBody = zod.object({
   "question": zod.string().min(1).max(aiChatBodyQuestionMax).describe('User question about the studio'),
-  "path": zod.string().max(aiChatBodyPathMax).optional().describe('Current frontend route for context (e.g. /services)')
+  "path": zod.string().max(aiChatBodyPathMax).optional().describe('Current frontend route for context (e.g. /services)'),
+  "history": zod.array(zod.object({
+  "role": zod.enum(['user', 'assistant']),
+  "text": zod.string().min(1).max(aiChatBodyHistoryItemTextMax)
+})).max(aiChatBodyHistoryMax).optional().describe('Prior turns of this session, oldest first, without the current question')
 })
 
 export const AiChatResponse = zod.object({

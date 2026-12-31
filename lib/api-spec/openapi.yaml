@@ -32,7 +32,8 @@ paths:
       tags: [ai]
       summary: Ask the studio AI assistant
       description: >
-        Sends a user question to DeepSeek with studio system prompt + knowledge.
+        Sends a user question to DeepSeek with studio system prompt + knowledge
+        and optional prior turns from the current browser session.
         Falls back to contact redirect when the model is unavailable.
       requestBody:
         required: true
@@ -163,6 +164,26 @@ components:
           type: string
           maxLength: 200
           description: Current frontend route for context (e.g. /services)
+        history:
+          type: array
+          maxItems: 20
+          description: Prior turns of this session, oldest first, without the current question
+          items:
+            $ref: "#/components/schemas/AiChatTurn"
+    AiChatTurn:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - text
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4000
     AiChatAnswer:
       type: object
       additionalProperties: false

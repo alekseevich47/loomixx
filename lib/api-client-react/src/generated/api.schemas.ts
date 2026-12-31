@@ -9,6 +9,23 @@ export interface HealthStatus {
   status: string;
 }
 
+export type AiChatTurnRole = typeof AiChatTurnRole[keyof typeof AiChatTurnRole];
+
+
+export const AiChatTurnRole = {
+  user: 'user',
+  assistant: 'assistant',
+} as const;
+
+export interface AiChatTurn {
+  role: AiChatTurnRole;
+  /**
+     * @minLength 1
+     * @maxLength 4000
+     */
+  text: string;
+}
+
 export interface AiChatRequest {
   /**
      * User question about the studio
@@ -21,6 +38,11 @@ export interface AiChatRequest {
      * @maxLength 200
      */
   path?: string;
+  /**
+     * Prior turns of this session, oldest first, without the current question
+     * @maxItems 20
+     */
+  history?: AiChatTurn[];
 }
 
 export type AiChatAnswerSource = typeof AiChatAnswerSource[keyof typeof AiChatAnswerSource];

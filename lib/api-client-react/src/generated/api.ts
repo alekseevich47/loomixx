@@ -144,7 +144,7 @@ export const getAiChatUrl = () => {
 }
 
 /**
- * Sends a user question to DeepSeek with studio system prompt + knowledge. Falls back to contact redirect when the model is unavailable.
+ * Sends a user question to DeepSeek with studio system prompt + knowledge and optional prior turns from the current browser session. Falls back to contact redirect when the model is unavailable.
  * @summary Ask the studio AI assistant
  */
 export const aiChat = async (aiChatRequest: AiChatRequest, options?: Parameters<typeof customFetch>[1]): Promise<AiChatAnswer> => {

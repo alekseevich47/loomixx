@@ -164,7 +164,7 @@ function normalizeMarkdown(text: string): string {
 
 function formatInlinePlain(text: string): string {
   return text
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|\/(?!\/)[^)\s]*)\)/g, (_m, label: string, href: string) => {
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label: string, href: string) => {
       const safe = safeHref(href);
       return safe ? `${label} (${safe})` : label;
     })
@@ -173,7 +173,7 @@ function formatInlinePlain(text: string): string {
 
 function formatInlineHtml(text: string, escapeHtml: (value: string) => string): string {
   const pattern =
-    /\[([^\]]+)\]\((https?:\/\/[^)\s]+|\/(?!\/)[^)\s]*)\)|\*\*([^*]+)\*\*|(@alekseevich47)|(loomixx\.dev@yandex\.ru)/g;
+    /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|(@alekseevich47)|(loomixx\.dev@yandex\.ru)/g;
   let html = "";
   let last = 0;
   let match: RegExpExecArray | null;

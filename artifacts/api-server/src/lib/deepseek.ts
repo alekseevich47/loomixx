@@ -12,9 +12,12 @@ function getModel(): string {
   return process.env["DEEPSEEK_MODEL"]?.trim() || "deepseek-flash";
 }
 
+export type DeepseekChatTurn = { role: "user" | "assistant"; text: string };
+
 export async function askDeepseek(params: {
   question: string;
   path?: string;
+  history?: DeepseekChatTurn[];
 }): Promise<DeepseekChatResult> {
   const apiKey = process.env["DEEPSEEK_API_KEY"]?.trim();
   if (!apiKey) {
@@ -45,6 +48,10 @@ export async function askDeepseek(params: {
         thinking: { type: "disabled" },
         messages: [
           { role: "system", content: system },
+          ...(params.history ?? []).map((turn) => ({
+            role: turn.role,
+            content: turn.text,
+          })),
           {
             role: "user",
             content: `${pathLine}\n\nВопрос пользователя:\n${params.question}`,

@@ -31,7 +31,7 @@ export declare function useHealthCheck<TData = Awaited<ReturnType<typeof healthC
 };
 export declare const getAiChatUrl: () => string;
 /**
- * Sends a user question to DeepSeek with studio system prompt + knowledge. Falls back to contact redirect when the model is unavailable.
+ * Sends a user question to DeepSeek with studio system prompt + knowledge and optional prior turns from the current browser session. Falls back to contact redirect when the model is unavailable.
  * @summary Ask the studio AI assistant
  */
 export declare const aiChat: (aiChatRequest: AiChatRequest, options?: Parameters<typeof customFetch>[1]) => Promise<AiChatAnswer>;

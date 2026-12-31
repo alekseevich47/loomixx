@@ -18,20 +18,40 @@ export declare const HealthCheckResponse: zod.ZodObject<{
     status: string;
 }>;
 /**
- * Sends a user question to DeepSeek with studio system prompt + knowledge. Falls back to contact redirect when the model is unavailable.
+ * Sends a user question to DeepSeek with studio system prompt + knowledge and optional prior turns from the current browser session. Falls back to contact redirect when the model is unavailable.
  * @summary Ask the studio AI assistant
  */
 export declare const aiChatBodyQuestionMax = 2000;
 export declare const aiChatBodyPathMax = 200;
+export declare const aiChatBodyHistoryItemTextMax = 4000;
+export declare const aiChatBodyHistoryMax = 20;
 export declare const AiChatBody: zod.ZodObject<{
     question: zod.ZodString;
     path: zod.ZodOptional<zod.ZodString>;
+    history: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
+        role: zod.ZodEnum<["user", "assistant"]>;
+        text: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        role: "user" | "assistant";
+        text: string;
+    }, {
+        role: "user" | "assistant";
+        text: string;
+    }>, "many">>;
 }, "strip", zod.ZodTypeAny, {
     question: string;
     path?: string | undefined;
+    history?: {
+        role: "user" | "assistant";
+        text: string;
+    }[] | undefined;
 }, {
     question: string;
     path?: string | undefined;
+    history?: {
+        role: "user" | "assistant";
+        text: string;
+    }[] | undefined;
 }>;
 export declare const AiChatResponse: zod.ZodObject<{
     answer: zod.ZodString;

@@ -616,7 +616,14 @@ function AiPanel({ suggestions, path, autoFocus = false, seedQuestion = null, on
     void (async () => {
       let answer = buildAiFallbackReply(question, path);
       try {
-        const result = await aiChat({ question, path });
+        const result = await aiChat({
+          question,
+          path,
+          history: messages.slice(-20).map((item) => ({
+            role: item.role,
+            text: item.text.slice(0, 4000),
+          })),
+        });
         answer = result.source === 'fallback' ? answer : result.answer || answer;
       } catch {
         /* fallback already set */

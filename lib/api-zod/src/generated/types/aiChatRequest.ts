@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.2.0
  */
+import type { AiChatTurn } from './aiChatTurn';
 
 export interface AiChatRequest {
   /**
@@ -18,4 +19,9 @@ export interface AiChatRequest {
      * @maxLength 200
      */
   path?: string;
+  /**
+     * Prior turns of this session, oldest first, without the current question
+     * @maxItems 20
+     */
+  history?: AiChatTurn[];
 }
