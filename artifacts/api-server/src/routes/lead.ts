@@ -3,6 +3,11 @@ import { logger } from "../lib/logger";
 import { sendMail } from "../lib/mailer";
 import { consumeRateLimit } from "../lib/rate-limit";
 import {
+  formatJourneyHtml,
+  formatJourneyText,
+  parseLeadJourney,
+} from "../lib/lead-journey";
+import {
   PODBOR_BUDGET_LABELS,
   PODBOR_GOAL_LABELS,
   PODBOR_PRODUCTS,
@@ -15,7 +20,21 @@ const router: IRouter = Router();
 const RATE_LIMIT = 5;
 const RATE_WINDOW_MS = 10 * 60_000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TELEGRAM_RE = /^[A-Za-z][A-Za-z0-9_]{4,31}$/;
 const GOAL_IDS = new Set(["launch", "update", "clients", "automate", "service", "other"]);
+const CHANNELS = new Set(["call", "max", "telegram", "email"]);
+const CHANNEL_LABELS: Record<string, string> = {
+  call: "Звонок",
+  max: "MAX",
+  telegram: "Telegram",
+  email: "Почта",
+};
+const COUNTRY_DIAL: Record<string, { dial: string; len: number; name: string }> = {
+  RU: { dial: "7", len: 10, name: "Россия" },
+  BY: { dial: "375", len: 9, name: "Беларусь" },
+  KZ: { dial: "7", len: 10, name: "Казахстан" },
+  UZ: { dial: "998", len: 9, name: "Узбекистан" },
+};
 
 function clientKey(req: Request): string {
   const forwarded = req.headers["x-forwarded-for"];
@@ -36,6 +55,40 @@ function escapeHtml(value: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function digitsOnly(value: string): string {
+  return value.replace(/\D/g, "");
+}
+
+function normalizeStructuredContact(
+  channel: string,
+  countryId: string,
+  raw: string,
+): { contact: string; replyTo?: string; countryLabel?: string } | { error: string } {
+  if (channel === "email") {
+    const email = raw.trim();
+    if (!EMAIL_RE.test(email)) return { error: "Укажите корректную почту." };
+    return { contact: email, replyTo: email };
+  }
+  if (channel === "telegram") {
+    const handle = raw.replace(/^@+/, "").trim();
+    if (!TELEGRAM_RE.test(handle)) return { error: "Укажите Telegram-аккаунт." };
+    return { contact: `@${handle}` };
+  }
+  const country = COUNTRY_DIAL[countryId];
+  if (!country) return { error: "Укажите код страны." };
+  let digits = digitsOnly(raw);
+  if (digits.startsWith(country.dial) && digits.length === country.dial.length + country.len) {
+    digits = digits.slice(country.dial.length);
+  } else if (country.dial === "7" && digits.startsWith("8") && digits.length === 11) {
+    digits = digits.slice(1);
+  }
+  if (digits.length !== country.len) return { error: "Укажите номер телефона полностью." };
+  return {
+    contact: `+${country.dial}${digits}`,
+    countryLabel: `${country.name} (+${country.dial})`,
+  };
 }
 
 function parseGoals(body: unknown): string[] {
@@ -139,12 +192,15 @@ router.post("/lead", async (req, res) => {
   }
 
   const name = field(req.body, "name", 100);
-  const contact = field(req.body, "contact", 200);
+  let contact = field(req.body, "contact", 200);
   let kind = field(req.body, "kind", 80);
   let message = field(req.body, "message", 4000);
   const page = field(req.body, "page", 200);
   const consent = field(req.body, "consent", 10);
   const source = field(req.body, "source", 40);
+  const channel = field(req.body, "channel", 20);
+  const country = field(req.body, "country", 8).toUpperCase();
+  const journey = parseLeadJourney(req.body);
 
   if (source === "podbor") {
     const built = buildPodborMessage(req.body);
@@ -154,6 +210,32 @@ router.post("/lead", async (req, res) => {
     }
     kind = built.kind;
     message = built.message;
+  }
+
+  if (source === "discuss" && !message) {
+    message = "Заявка из формы «Обсудить проект». Клиент хочет связаться и обсудить детали.";
+  }
+
+  if ((source === "discuss" || source === "contact") && !CHANNELS.has(channel)) {
+    res.status(400).json({ message: "Выберите удобный канал связи.", code: "invalid_body" });
+    return;
+  }
+  if (source === "contact" && !kind) {
+    res.status(400).json({ message: "Выберите направление.", code: "invalid_body" });
+    return;
+  }
+
+  let replyTo: string | undefined;
+  let countryLabel = "";
+  if (CHANNELS.has(channel)) {
+    const normalized = normalizeStructuredContact(channel, country || "RU", contact);
+    if ("error" in normalized) {
+      res.status(400).json({ message: normalized.error, code: "invalid_body" });
+      return;
+    }
+    contact = normalized.contact;
+    replyTo = normalized.replyTo;
+    countryLabel = normalized.countryLabel ?? "";
   }
 
   if (!name || !contact || !message) {
@@ -171,28 +253,40 @@ router.post("/lead", async (req, res) => {
 
   const fromLumik = source === "lumik";
   const fromPodbor = source === "podbor";
-  const sourceLabel = fromPodbor ? "Подбор услуги" : fromLumik ? "Чат Люмика" : "Форма /contact";
+  const fromDiscuss = source === "discuss";
+  const sourceLabel = fromPodbor
+    ? "Подбор услуги"
+    : fromLumik
+      ? "Чат Люмика"
+      : fromDiscuss
+        ? "Форма «Обсудить проект»"
+        : "Форма /contact";
   const rows: [string, string][] = [
     ["Имя", name],
+    ["Канал", CHANNEL_LABELS[channel] || "—"],
     ["Контакт", contact],
+    ["Страна", countryLabel || "—"],
     ["Направление", kind || "—"],
     ["Страница", page || "—"],
     ["Источник", sourceLabel],
   ];
-  const text = `${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${message}`;
+  const journeyText = formatJourneyText(journey);
+  const text = `${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${message}${journeyText}`;
   const html = `<table cellpadding="6" style="border-collapse:collapse;font:14px Arial,sans-serif">${rows
     .map(([k, v]) => `<tr><td style="color:#667"><b>${k}</b></td><td>${escapeHtml(v)}</td></tr>`)
-    .join("")}</table><p style="font:14px/1.6 Arial,sans-serif;white-space:pre-wrap">${escapeHtml(message)}</p>`;
+    .join("")}</table><p style="font:14px/1.6 Arial,sans-serif;white-space:pre-wrap">${escapeHtml(message)}</p>${formatJourneyHtml(journey, escapeHtml)}`;
 
   const result = await sendMail({
     subject: fromPodbor
       ? `Подбор: ${name}${kind ? ` — ${kind}` : ""}`
       : fromLumik
         ? `Люмик: заявка от ${name}${kind ? ` — ${kind}` : ""}`
-        : `Заявка с сайта: ${name}${kind ? ` — ${kind}` : ""}`,
+        : fromDiscuss
+          ? `Обсудить проект: ${name}`
+          : `Заявка с сайта: ${name}${kind ? ` — ${kind}` : ""}`,
     text,
     html,
-    replyTo: EMAIL_RE.test(contact) ? contact : undefined,
+    replyTo: replyTo ?? (EMAIL_RE.test(contact) ? contact : undefined),
   });
 
   if (!result.ok) {

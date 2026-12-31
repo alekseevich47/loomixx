@@ -106,7 +106,7 @@ export function HomePager({ hero, more }: { hero: ReactNode; more: ReactNode }) 
 
     const isIgnoredTarget = (target: EventTarget | null) =>
       document.documentElement.hasAttribute('data-podbor-step') ||
-      (target instanceof Element && !!target.closest('.ai-dock, .nav-links, .mobile-menu, .podbor-page, input, textarea, select, [contenteditable="true"]'));
+      (target instanceof Element && !!target.closest('.ai-dock, .nav-links, .mobile-menu, .podbor-page, input, textarea, select, [contenteditable="true"], .brand-select, [data-brand-select-menu]'));
 
     const hasLiveSelection = () => {
       const selection = window.getSelection();

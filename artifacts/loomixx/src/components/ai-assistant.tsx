@@ -11,12 +11,14 @@ import {
 } from 'react';
 import { aiChat } from '@workspace/api-client-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import { AiScrollBox, useAiScrollRail } from '@/components/ai-scroll-box';
 import { AiWidgets } from '@/components/ai-widgets';
 import { isInternalAiHref, parseAiAnswer } from '@/lib/ai-widgets';
 import { AI_ASK_EVENT, AI_BRIEF_EVENT, AI_OPEN_EVENT } from '@/lib/ai-bridge';
+import { isBrandSelectMenu } from '@/components/brand-select';
+import { LEGAL } from '@/legal';
 
 export const AI_PLACEHOLDERS = [
   'Здравствуйте, я Ваш AI-ассистент - Люмик.',
@@ -32,6 +34,8 @@ export const AI_CONTACT = {
   telegramUrl: 'https://t.me/alekseevich47',
   email: 'loomixx.dev@yandex.ru',
   emailUrl: 'mailto:loomixx.dev@yandex.ru',
+  phone: LEGAL.phone,
+  phoneUrl: `tel:${LEGAL.phoneTel}`,
 } as const;
 
 export const AI_LOADING_PHRASES = [
@@ -176,8 +180,9 @@ const CALLBACK_FORM_WIDGET = JSON.stringify([
     intent: 'callback',
     title: 'Оставьте контакты — Николай свяжется с вами',
     fields: [
-      { id: 'name', label: 'Имя', kind: 'text', placeholder: 'Как к вам обращаться' },
+      { id: 'name', label: 'Имя', kind: 'text', placeholder: 'Как к Вам обращаться' },
       { id: 'phone', label: 'Телефон', kind: 'tel', placeholder: '+7 …' },
+      { id: 'message', label: 'Коротко о задаче', kind: 'textarea', placeholder: 'Расскажите коротко о задаче', required: false },
     ],
     submitLabel: 'Отправить заявку',
   },
@@ -531,6 +536,8 @@ function AiPanel({ suggestions, path, autoFocus = false, seedQuestion = null, on
   const placeholder = useTypewriterPlaceholder(AI_PLACEHOLDERS, showPlaceholder);
   const loadingPhrase = useLoadingPhrase(busy);
   const showThread = messages.length > 0 || busy;
+  const dialogStarted = showThread;
+  const chipsOpen = !dialogStarted || picksOpen;
   const threadSyncKey = `${messages.length}:${busy ? loadingPhrase : messages.at(-1)?.id ?? ''}`;
 
   useLayoutEffect(() => {
@@ -672,38 +679,8 @@ function AiPanel({ suggestions, path, autoFocus = false, seedQuestion = null, on
         ) : null}
       </header>
 
-      <div className={`ai-panel-stage${picksOpen ? ' is-picks' : ''}`}>
-        {picksOpen ? (
-          <div className="ai-suggest-sheet" role="dialog" aria-label="Выбор вопроса" data-testid="ai-suggest-sheet">
-            <div className="ai-suggest-sheet__bar">
-              <button
-                type="button"
-                className="ai-suggest-sheet__back"
-                aria-label="Закрыть список вопросов"
-                data-testid="ai-suggest-back"
-                onClick={() => setPicksOpen(false)}
-              >
-                <ChevronLeft size={18} strokeWidth={2.4} aria-hidden />
-              </button>
-              <span className="ai-suggest-sheet__title">Вопросы</span>
-            </div>
-            <div className="ai-chips" role="list">
-              {suggestions.map((suggestion, index) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  role="listitem"
-                  className="ai-chip"
-                  data-testid={`ai-chip-sheet-${index}`}
-                  onClick={() => submit(suggestion)}
-                  disabled={busy}
-                >
-                  {suggestion}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : showThread ? (
+      <div className="ai-panel-stage">
+        {showThread ? (
           <AiScrollBox className="ai-thread-scroll" syncKey={threadSyncKey}>
             <div className="ai-thread" data-testid="ai-thread">
               {messages.map((message, index) =>
@@ -737,37 +714,43 @@ function AiPanel({ suggestions, path, autoFocus = false, seedQuestion = null, on
         ) : null}
       </div>
 
-      <div className="ai-chips ai-chips--desktop" role="list" aria-label="Примеры вопросов">
-        {suggestions.map((suggestion, index) => (
-          <button
-            key={suggestion}
-            type="button"
-            role="listitem"
-            className="ai-chip"
-            data-testid={`ai-chip-${index}`}
-            onClick={() => submit(suggestion)}
-            disabled={busy}
-          >
-            {suggestion}
-          </button>
-        ))}
+      <div className={`ai-chips-fold${chipsOpen ? '' : ' is-collapsed'}`}>
+        <div className="ai-chips-fold__inner">
+          <div className="ai-chips" role="list" aria-label="Примеры вопросов">
+            {suggestions.map((suggestion, index) => (
+              <button
+                key={suggestion}
+                type="button"
+                role="listitem"
+                className="ai-chip"
+                data-testid={`ai-chip-${index}`}
+                onClick={() => submit(suggestion)}
+                disabled={busy}
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <button
-        type="button"
-        className="ai-suggest-toggle"
-        data-testid="ai-suggest-toggle"
-        aria-expanded={picksOpen}
-        onClick={() => setPicksOpen((open) => !open)}
-        disabled={busy}
-      >
-        Выбрать вопрос
-        {picksOpen ? (
-          <ChevronDown size={15} strokeWidth={2.4} aria-hidden />
-        ) : (
-          <ChevronUp size={15} strokeWidth={2.4} aria-hidden />
-        )}
-      </button>
+      {dialogStarted ? (
+        <button
+          type="button"
+          className="ai-suggest-toggle is-visible"
+          data-testid="ai-suggest-toggle"
+          aria-expanded={picksOpen}
+          onClick={() => setPicksOpen((open) => !open)}
+          disabled={busy}
+        >
+          Выбрать вопрос
+          {picksOpen ? (
+            <ChevronDown size={15} strokeWidth={2.4} aria-hidden />
+          ) : (
+            <ChevronUp size={15} strokeWidth={2.4} aria-hidden />
+          )}
+        </button>
+      ) : null}
 
       <form className="ai-composer" onSubmit={onSubmit}>
         <div className="ai-field">
@@ -944,7 +927,7 @@ export function AiDock() {
     if (!open) return;
     const root = () => dockRef.current;
     const insideDock = (target: EventTarget | null) =>
-      target instanceof Node && !!root()?.contains(target);
+      (target instanceof Node && !!root()?.contains(target)) || isBrandSelectMenu(target);
     const KEYBOARD_GUARD_MS = 900;
     let keyboardGuardUntil = 0;
     const armKeyboardGuard = () => {

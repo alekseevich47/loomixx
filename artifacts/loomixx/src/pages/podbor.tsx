@@ -16,6 +16,7 @@ import { PodborResultsDeck } from '@/components/podbor/podbor-results-deck';
 import { GoalIcon, ScaleIcon } from '@/components/podbor/podbor-icons';
 import { PodborRing } from '@/components/podbor/podbor-ring';
 import { openLumik } from '@/lib/ai-bridge';
+import { leadErrorMessage, postLead } from '@/lib/lead-submit';
 import { getPodborProduct, isPodborProductId } from '@/lib/podbor-catalog';
 import { searchPodborBusinesses } from '@/lib/podbor-businesses';
 import { fetchPodborSuggestedGoals } from '@/lib/podbor-suggested-goals';
@@ -45,7 +46,6 @@ import {
 import { reachGoal } from '@/lib/metrika';
 
 const ASSET_BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
-const LEAD_EMAIL = 'loomixx.dev@yandex.ru';
 const MATCH_DELAY_MS = 2500;
 const MATCH_HEADING_AFTER_MS = 4000;
 const MATCH_HEADING_CYCLE_MS = 3200;
@@ -404,41 +404,30 @@ export function PodborPage() {
     const trap = String(new FormData(form).get('website') || '');
     setLead({ state: 'sending' });
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/api/lead`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: name.trim(),
-          contact: contact.trim(),
-          consent: consent ? 'yes' : '',
-          website: trap,
-          source: 'podbor',
-          page: '/podbor',
-          productId: selected.id,
-          why: (recommendations.find((item) => item.productId === selected.id) ?? currentRec).why,
-          businessName: answers.businessName,
-          categoryTitle: answers.categoryTitle,
-          customBusiness: answers.customBusiness ? 'yes' : '',
-          goals: answers.goals,
-          customGoal: answers.customGoal,
-          suggestedGoals: sanitizeSuggestedGoals(answers.suggestedGoals),
-          scale: answers.scale,
-          budget: answers.budget,
-          wishes: clipPodborWishes(answers.wishes).trim(),
-        }),
+      await postLead({
+        name: name.trim(),
+        contact: contact.trim(),
+        consent: consent ? 'yes' : '',
+        website: trap,
+        source: 'podbor',
+        page: '/podbor',
+        productId: selected.id,
+        why: (recommendations.find((item) => item.productId === selected.id) ?? currentRec).why,
+        businessName: answers.businessName,
+        categoryTitle: answers.categoryTitle,
+        customBusiness: answers.customBusiness ? 'yes' : '',
+        goals: answers.goals,
+        customGoal: answers.customGoal,
+        suggestedGoals: sanitizeSuggestedGoals(answers.suggestedGoals),
+        scale: answers.scale,
+        budget: answers.budget,
+        wishes: clipPodborWishes(answers.wishes).trim(),
       });
-      if (!response.ok) {
-        const data = await response.json().catch(() => null) as { message?: string } | null;
-        throw new Error(data?.message || `Не удалось отправить заявку. Напишите на ${LEAD_EMAIL}.`);
-      }
       setLead({ state: 'sent' });
       reachGoal('lead');
       clearPodborState();
     } catch (error) {
-      const message = error instanceof Error && error.message !== 'Failed to fetch'
-        ? error.message
-        : `Нет связи с сервером. Напишите на ${LEAD_EMAIL}.`;
-      setLead({ state: 'error', message });
+      setLead({ state: 'error', message: leadErrorMessage(error) });
     }
   }
 

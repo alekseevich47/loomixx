@@ -6,6 +6,7 @@ import { FaqList } from '@/components/home-faq';
 import { TBankPaymentBlock } from '@/components/tbank-offers';
 import { useTapActivate } from '@/hooks/use-tap-activate';
 import { askLumik, LUMIK_CHOOSE_QUESTION } from '@/lib/ai-bridge';
+import { openDiscussModal } from '@/lib/discuss-bridge';
 import { PRICES, type Landing } from '@/landings';
 
 const ASSET_BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
@@ -335,7 +336,7 @@ export function SajtLanding({
           <h1>Сайты и<br /><em>лендинги</em></h1>
           <p className="page-lead">Современные сайты, которые привлекают клиентов, продают и развивают ваш бизнес.</p>
           <div className="sajt-hero__actions">
-            <Link href="/contact#form" className="hero-cta">Обсудить проект <ArrowUpRight size={16} /></Link>
+            <button type="button" className="hero-cta" onClick={(event) => openDiscussModal(event.currentTarget)}>Обсудить проект <ArrowUpRight size={16} /></button>
           </div>
         </div>
         <div className="sajt-hero__art">

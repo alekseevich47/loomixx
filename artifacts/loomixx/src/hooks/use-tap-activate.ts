@@ -1,7 +1,7 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 
 const TAP_SLOP_PX = 10;
-const INTERACTIVE_SELECTOR = 'a, button, input, textarea, select, label, [role="link"]';
+const INTERACTIVE_SELECTOR = 'a, button, input, textarea, select, label, [role="link"], [role="listbox"], [data-brand-select-menu]';
 
 type TapSession = {
   id: number;

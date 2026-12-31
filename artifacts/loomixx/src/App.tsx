@@ -18,6 +18,17 @@ import {
 } from '@/components/ui/dialog';
 import { CookieBanner } from '@/components/cookie-banner';
 import { AboutSlime } from '@/components/about-slime';
+import { DiscussModal } from '@/components/discuss-modal';
+import { BrandSelect } from '@/components/brand-select';
+import { LeadConsentNote } from '@/components/lead-consent-note';
+import {
+  LeadChannelTabs,
+  LeadContactField,
+  LeadNameField,
+  emptyLeadDraft,
+  leadDraftError,
+  type LeadDraft,
+} from '@/components/lead-fields';
 import { LegalDocPage } from '@/components/legal-doc-page';
 import { PodborPage } from '@/pages/podbor';
 import NotFoundPage from '@/pages/not-found';
@@ -32,6 +43,10 @@ import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter
 import { useViewTransitionLocation } from '@/hooks/use-view-transition-location';
 import { applyRouteMeta, getRouteMeta } from '@/seo';
 import { openLumik } from '@/lib/ai-bridge';
+import { openDiscussModal } from '@/lib/discuss-bridge';
+import { countryById, detectCisCountry, formatE164, normalizeTelegram } from '@/lib/lead-channels';
+import { leadErrorMessage, postLead } from '@/lib/lead-submit';
+import { noteVisit, startVisitTrail } from '@/lib/visit-trail';
 import { readPodborReturn, rememberPodborReturn } from '@/lib/podbor-store';
 import { reachGoal, trackPageView } from '@/lib/metrika';
 import { markHeroMediaReady } from '@/lib/hero-media-ready';
@@ -421,6 +436,10 @@ function Header() {
           {navItems.map((item) => renderNavLink(item, 'nav-link', 'link-nav'))}
         </nav>
         <div className="top-actions">
+          <a className="top-phone" href={`tel:${LEGAL.phoneTel}`} data-testid="link-header-phone">
+            <strong>{LEGAL.phone}</strong>
+            <span>круглосуточно</span>
+          </a>
           <ThemeToggle />
           {isPodbor ? (
             <button
@@ -433,7 +452,7 @@ function Header() {
               <span className="ai-brand-mark" aria-hidden="true">l</span>
             </button>
           ) : null}
-          <Link href={CONTACT_HREF} className="nav-cta" data-testid="link-contact-header">Обсудить проект <ArrowUpRight size={15} /></Link>
+          <button type="button" className="nav-cta" data-testid="link-contact-header" onClick={(event) => openDiscussModal(event.currentTarget)}>Обсудить проект <ArrowUpRight size={15} /></button>
           <button
             type="button"
             className={`menu-toggle${isPodbor ? ' menu-toggle--podbor' : ''}`}
@@ -480,9 +499,18 @@ function Header() {
                   })}
                 </nav>
                 <div className="mobile-menu__actions">
-                  <Link href={CONTACT_HREF} className="mobile-menu__cta" data-testid="link-mobile-contact">
+                  <button
+                    type="button"
+                    className="mobile-menu__cta"
+                    data-testid="link-mobile-contact"
+                    onClick={(event) => {
+                      const origin = event.currentTarget;
+                      setMenuOpen(false);
+                      openDiscussModal(origin);
+                    }}
+                  >
                     Обсудить проект
-                  </Link>
+                  </button>
                   <a
                     href={TELEGRAM.url}
                     className="mobile-menu__tg"
@@ -514,11 +542,7 @@ function Footer() {
           <span className="brand-mark">l</span>
           <span className="brand-copy"><strong>loomixx</strong></span>
         </Link>
-        <p className="footer-blurb">Небольшая продуктовая студия. Превращаем хорошие идеи в понятные цифровые продукты.</p>
-        <p className="footer-legal">
-          {LEGAL.fullName}<br />
-          ИНН {LEGAL.inn} · ОГРНИП {LEGAL.ogrnip}
-        </p>
+        <p className="footer-blurb">Небольшая студия разработки. Превращаем хорошие идеи в понятные цифровые продукты.</p>
       </div>
       <div className="footer-links">
         <div className="footer-col"><strong>Услуги</strong>{LANDINGS.map((landing) => <Link key={landing.path} href={landing.path}>{landing.name}</Link>)}</div>
@@ -544,6 +568,7 @@ function Shell({ children, home = false, podbor = false }: { children: ReactNode
         {home ? null : <Footer />}
       </div>
       {podbor ? <PodborPage /> : null}
+      <DiscussModal />
       <Suspense fallback={null}><AiDock /></Suspense>
     </div>
   );
@@ -876,51 +901,83 @@ function About() {
 
 const LEAD_EMAIL = 'loomixx.dev@yandex.ru';
 
+const CONTACT_KIND_OPTIONS = [
+  { value: 'Сайт или лендинг', label: 'Сайт или лендинг' },
+  { value: 'Мини-приложение (Telegram / MAX)', label: 'Мини-приложение (Telegram / MAX)' },
+  { value: 'Приложение для Android', label: 'Приложение для Android' },
+  { value: 'Веб-приложение или CRM', label: 'Веб-приложение или CRM' },
+  { value: 'AI-ассистент или чат-бот', label: 'AI-ассистент или чат-бот' },
+  { value: 'Пока не уверен(а)', label: 'Пока не уверен(а)' },
+] as const;
+
 type LeadStatus = { state: 'idle' | 'sending' | 'sent' } | { state: 'error'; message: string };
+
+function contactValue(draft: LeadDraft): string {
+  if (draft.channel === 'telegram') return `@${normalizeTelegram(draft.telegram)}`;
+  if (draft.channel === 'email') return draft.email.trim();
+  return formatE164(draft.phone, countryById(draft.country));
+}
 
 function Contact() {
   const [status, setStatus] = useState<LeadStatus>({ state: 'idle' });
+  const [draft, setDraft] = useState<LeadDraft>(emptyLeadDraft);
+  const [kind, setKind] = useState('');
+  const [message, setMessage] = useState('');
+  const [trap, setTrap] = useState('');
+  useEffect(() => {
+    setDraft((current) => (current.phone || current.country !== 'RU' ? current : { ...current, country: detectCisCountry() }));
+  }, []);
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const payload = { ...Object.fromEntries(new FormData(form)), page: window.location.pathname };
+    const draftError = leadDraftError(draft);
+    if (draftError) {
+      setStatus({ state: 'error', message: draftError });
+      return;
+    }
+    if (!kind) {
+      setStatus({ state: 'error', message: 'Выберите направление.' });
+      return;
+    }
+    if (!message.trim()) {
+      setStatus({ state: 'error', message: 'Коротко опишите задачу.' });
+      return;
+    }
     setStatus({ state: 'sending' });
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/api/lead`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+      await postLead({
+        name: draft.name.trim(),
+        channel: draft.channel,
+        country: draft.country,
+        contact: contactValue(draft),
+        kind,
+        message: message.trim(),
+        page: window.location.pathname,
+        consent: 'yes',
+        website: trap,
+        source: 'contact',
       });
-      if (!response.ok) {
-        const data = await response.json().catch(() => null) as { message?: string } | null;
-        throw new Error(data?.message || `Не удалось отправить заявку. Напишите на ${LEAD_EMAIL}.`);
-      }
-      form.reset();
+      setDraft(emptyLeadDraft());
+      setKind('');
+      setMessage('');
+      setTrap('');
       setStatus({ state: 'sent' });
       reachGoal('lead');
     } catch (error) {
-      const message = error instanceof Error && error.message !== 'Failed to fetch'
-        ? error.message
-        : `Нет связи с сервером. Напишите на ${LEAD_EMAIL}.`;
-      setStatus({ state: 'error', message });
+      setStatus({ state: 'error', message: leadErrorMessage(error) });
     }
   }
-  return <main className="container-wide"><section className="page-hero"><Eyebrow>Обсудим вашу задачу</Eyebrow><h1>С чего начнём<br /><em>вместе?</em></h1><p className="page-lead">Пара строк о вашей идее — и мы поймём, чем можем помочь. Никаких обязательств, только предметный разговор.</p></section>
-    <section className="contact-layout"><div className="contact-info"><h2>Можно начать просто.</h2><p>Не обязательно приходить с готовым техническим заданием. Достаточно рассказать, что хочется изменить или создать.</p><div className="contact-meta"><span>Что происходит дальше</span><strong>Ответим в течение рабочего дня и предложим короткий созвон.</strong></div><div className="contact-meta"><span>Можно написать напрямую</span><p><a href={`mailto:${LEAD_EMAIL}`}>{LEAD_EMAIL}</a></p></div><div className="contact-meta"><span>Исполнитель</span><p>{LEGAL.fullName}<br />ИНН {LEGAL.inn}<br />ОГРНИП {LEGAL.ogrnip}</p></div><div className="contact-meta"><span>Оплата для клиентов Т-Банка</span><p>Мы сотрудничаем с банком «Т-Банк»: рассрочка и кэшбэк 20%. Нажмите на стикер, чтобы узнать условия, или откройте <Link href="/rassrochka">условия рассрочки</Link>. Не является публичной офертой — условия услуг в <Link href="/offer">оферте</Link>.</p><TBankOffers /></div></div>
-      <form id={CONTACT_FORM_ID} className="contact-form" tabIndex={-1} onSubmit={handleSubmit} data-testid="form-contact"><div className="form-row"><div className="field"><label htmlFor="name">Как к вам обращаться</label><input id="name" name="name" required placeholder="Ваше имя" data-testid="input-contact-name" /></div><div className="field"><label htmlFor="contact">Почта, телефон или Telegram</label><input id="contact" name="contact" required maxLength={200} placeholder="name@example.com или @username" data-testid="input-contact-email" /></div></div>
-        <div className="field"><label htmlFor="kind">Что хотите создать</label><select id="kind" name="kind" defaultValue="" required data-testid="select-contact-project"><option value="" disabled>Выберите направление</option><option>Сайт или лендинг</option><option>Мини-приложение (Telegram / MAX)</option><option>Приложение для Android</option><option>Веб-приложение или CRM</option><option>AI-ассистент или чат-бот</option><option>Пока не уверен(а)</option></select></div>
-        <div className="field"><label htmlFor="message">Коротко о задаче</label><textarea id="message" name="message" required maxLength={4000} placeholder="Идея, контекст или вопрос — как удобно." data-testid="input-contact-message" /></div>
-        <label className="form-consent">
-          <input type="checkbox" name="consent" value="yes" required data-testid="checkbox-contact-consent" />
-          <span>
-            Соглашаюсь на обработку персональных данных по{' '}
-            <Link href="/privacy">политике</Link> и{' '}
-            <Link href="/consent">согласию</Link> (ФЗ-152)
-          </span>
-        </label>
-        <input className="form-trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-        <button className="hero-cta" type="submit" disabled={status.state === 'sending'} data-testid="button-contact-submit">{status.state === 'sending' ? 'Отправляем…' : 'Отправить заявку'} <ArrowUpRight size={16} /></button>
-        <p className="form-disclaimer">Данные нужны, чтобы ответить на заявку. Подробности — в политике обработки персональных данных.</p>
+  return <main className="container-wide contact-page"><section className="page-hero contact-page__hero"><h1>С чего начнём<br /><em>вместе?</em></h1></section>
+    <section className="contact-layout"><div className="contact-info"><h2>Можно начать просто.</h2><p>Не обязательно приходить с готовым техническим заданием. Достаточно рассказать, что хочется изменить или создать.</p><div className="contact-meta"><span>Что происходит дальше</span><strong>Ответим в течение рабочего дня и предложим короткий созвон.</strong></div><div className="contact-meta"><span>Можно написать или позвонить напрямую</span><p><a href={`mailto:${LEAD_EMAIL}`}>{LEAD_EMAIL}</a><a className="contact-meta__phone" href={`tel:${LEGAL.phoneTel}`}>{LEGAL.phone}</a></p></div><div className="contact-meta"><span>Исполнитель</span><p>{LEGAL.fullName}<br />ИНН {LEGAL.inn}<br />ОГРНИП {LEGAL.ogrnip}</p></div><div className="contact-meta"><span>Оплата для клиентов Т-Банка</span><p>Мы сотрудничаем с банком «Т-Банк»: рассрочка и кэшбэк 20%. Нажмите на стикер, чтобы узнать условия, или откройте <Link href="/rassrochka">условия рассрочки</Link>. Не является публичной офертой — условия услуг в <Link href="/offer">оферте</Link>.</p><TBankOffers /></div></div>
+      <form id={CONTACT_FORM_ID} className="contact-form contact-form--lead" tabIndex={-1} onSubmit={handleSubmit} data-testid="form-contact">
+        <h2 className="contact-form__title">Мы с Вами свяжемся, чтобы обсудить задачу</h2>
+        <LeadNameField value={draft.name} onChange={(name) => setDraft({ ...draft, name })} testId="input-contact-name" />
+        <LeadChannelTabs value={draft.channel} onChange={(channel) => setDraft({ ...draft, channel })} />
+        <LeadContactField draft={draft} onChange={setDraft} testId="input-contact-email" />
+        <div className="field"><label htmlFor="kind">Что хотите создать</label><BrandSelect id="kind" name="kind" value={kind} required placeholder="Выберите направление" options={CONTACT_KIND_OPTIONS} testId="select-contact-project" onChange={setKind} /></div>
+        <div className="field"><label htmlFor="message">Коротко о задаче</label><textarea id="message" name="message" required maxLength={4000} placeholder="Идея, контекст или вопрос — как удобно." data-testid="input-contact-message" value={message} onChange={(event) => setMessage(event.target.value)} /></div>
+        <input className="form-trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={trap} onChange={(event) => setTrap(event.target.value)} />
+        <button className="lead-submit" type="submit" disabled={status.state === 'sending'} data-testid="button-contact-submit">{status.state === 'sending' ? 'Отправляем…' : 'Связаться со мной'}</button>
+        <LeadConsentNote />
       </form></section>
       <Dialog
         open={status.state === 'sent' || status.state === 'error'}
@@ -989,7 +1046,7 @@ function LandingPage({ landing }: { landing: Landing }) {
         <Eyebrow>{landing.eyebrow}</Eyebrow>
         <h1>{landing.title}<br /><em>{landing.titleAccent}</em></h1>
         <p className="page-lead">{landing.lead}</p>
-        <Link href={CONTACT_HREF} className="hero-cta landing__cta">Обсудить проект <ArrowUpRight size={16} /></Link>
+        <button type="button" className="hero-cta landing__cta" onClick={(event) => openDiscussModal(event.currentTarget)}>Обсудить проект <ArrowUpRight size={16} /></button>
       </section>
 
       <dl className="landing-facts">
@@ -1046,11 +1103,6 @@ function LandingPage({ landing }: { landing: Landing }) {
 }
 
 function NotFound() {
-  const [location, setLocation] = useLocation();
-  useEffect(() => {
-    const path = (location.split('?')[0] ?? '/').replace(/\/+$/, '') || '/';
-    if (path !== '/404') setLocation('/404', { replace: true });
-  }, [location, setLocation]);
   return <NotFoundPage />;
 }
 
@@ -1100,15 +1152,26 @@ function isClippingOverflow(el: Element) {
   );
 }
 
+function viewportMetrics() {
+  const view = window.visualViewport;
+  return {
+    left: view?.offsetLeft ?? 0,
+    top: view?.offsetTop ?? 0,
+    width: view?.width ?? window.innerWidth,
+    height: view?.height ?? window.innerHeight,
+  };
+}
+
 /** Обрезаем мазок по шапке и overflow-предкам, чтобы выделение не «висело» поверх UI. */
 function selectionClipBox(range: Range): SelectionRect {
   const header = document.querySelector('.topbar');
   const headerBottom = header instanceof HTMLElement ? header.getBoundingClientRect().bottom : 0;
+  const view = viewportMetrics();
   let clip: SelectionRect = {
-    left: 0,
-    top: Math.max(0, headerBottom),
-    right: window.innerWidth,
-    bottom: window.innerHeight,
+    left: view.left,
+    top: Math.max(view.top, headerBottom),
+    right: view.left + view.width,
+    bottom: view.top + view.height,
   };
 
   const starts = [selectionNodeElement(range.startContainer), selectionNodeElement(range.endContainer)];
@@ -1264,120 +1327,177 @@ function makeBrushPaths(rect: SelectionRect, index: number): BrushPath[] {
   return [body, ...wisps];
 }
 
+function writeBrushPaths(group: SVGGElement, paths: BrushPath[]) {
+  const ns = 'http://www.w3.org/2000/svg';
+  group.replaceChildren();
+  for (const path of paths) {
+    const node = document.createElementNS(ns, 'path');
+    node.setAttribute(
+      'class',
+      path.kind === 'wisp' ? 'selection-brush-path selection-brush-path--wisp' : 'selection-brush-path',
+    );
+    node.setAttribute('d', path.d);
+    group.appendChild(node);
+  }
+}
+
+function toLayerRect(rect: SelectionRect, layer: { left: number; top: number }): SelectionRect {
+  return {
+    left: rect.left - layer.left,
+    top: rect.top - layer.top,
+    right: rect.right - layer.left,
+    bottom: rect.bottom - layer.top,
+  };
+}
+
 function SelectionBrush() {
-  const [paths, setPaths] = useState<BrushPath[]>([]);
-  const [viewport, setViewport] = useState({ width: 1, height: 1 });
+  const svgRef = useRef<SVGSVGElement>(null);
+  const groupRef = useRef<SVGGElement>(null);
 
   useEffect(() => {
     let frame = 0;
+    let follow = 0;
+    let scheduled = false;
 
-    const updateBrush = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const selection = document.getSelection();
-        if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
-          document.documentElement.classList.remove('selection-brush-active');
-          setPaths([]);
-          return;
-        }
-
-        // Главная: обычный текст и AI можно выделять; заголовки, кнопки, видео — нет
-        if (document.querySelector('.site-shell--home') && isHomeSelectionBlocked(selection)) {
-          selection.removeAllRanges();
-          document.documentElement.classList.remove('selection-brush-active');
-          setPaths([]);
-          return;
-        }
-
-        const range = selection.getRangeAt(0);
-        const clip = selectionClipBox(range);
-        const rects = Array.from(range.getClientRects())
-          .filter((rect) => rect.width > 1 && rect.height > 1)
-          .map((rect) =>
-            clipRect(
-              {
-                left: rect.left,
-                top: rect.top,
-                right: rect.right,
-                bottom: rect.bottom,
-              },
-              clip,
-            ),
-          )
-          .filter((rect): rect is SelectionRect => rect !== null)
-          .sort((a, b) => a.top - b.top || a.left - b.left);
-
-        const lines: SelectionRect[] = [];
-        for (const rect of rects) {
-          const previous = lines.at(-1);
-          if (
-            previous &&
-            Math.abs(previous.top - rect.top) < 3 &&
-            rect.left <= previous.right + 8
-          ) {
-            previous.right = Math.max(previous.right, rect.right);
-            previous.bottom = Math.max(previous.bottom, rect.bottom);
-          } else {
-            lines.push({ ...rect });
-          }
-        }
-
-        if (lines.length === 0) {
-          // Выделение живо, но целиком ушло под шапку / в закрытый аккордион — мазок прячем, native ::selection не возвращаем
-          document.documentElement.classList.add('selection-brush-active');
-          setPaths([]);
-          return;
-        }
-
-        document.documentElement.classList.add('selection-brush-active');
-        setViewport({ width: window.innerWidth, height: window.innerHeight });
-        setPaths(lines.flatMap(makeBrushPaths));
-      });
+    const clearBrush = () => {
+      document.documentElement.classList.remove('selection-brush-active');
+      groupRef.current?.replaceChildren();
     };
 
-    let follow = 0;
-    const followSelection = () => {
-      cancelAnimationFrame(follow);
+    const syncLayer = () => {
+      const svg = svgRef.current;
+      if (!svg) return null;
+      // 100% от fixed containing block; viewBox = фактический бокс слоя, без 100vh-растяжения
+      svg.style.left = '0px';
+      svg.style.top = '0px';
+      svg.style.width = '100%';
+      svg.style.height = '100%';
+      const box = svg.getBoundingClientRect();
+      svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+      return { left: box.left, top: box.top, width: box.width, height: box.height };
+    };
+
+    const paint = () => {
+      scheduled = false;
+      const group = groupRef.current;
+      const layer = syncLayer();
+      if (!group || !layer) return;
+
       const selection = document.getSelection();
-      if (!selection || selection.isCollapsed) return;
-      updateBrush();
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+        clearBrush();
+        return;
+      }
+
+      // Главная: обычный текст и AI можно выделять; заголовки, кнопки, видео — нет
+      if (document.querySelector('.site-shell--home') && isHomeSelectionBlocked(selection)) {
+        selection.removeAllRanges();
+        clearBrush();
+        return;
+      }
+
+      const range = selection.getRangeAt(0);
+      const clip = selectionClipBox(range);
+      const rects = Array.from(range.getClientRects())
+        .filter((rect) => rect.width > 1 && rect.height > 1)
+        .map((rect) =>
+          clipRect(
+            {
+              left: rect.left,
+              top: rect.top,
+              right: rect.right,
+              bottom: rect.bottom,
+            },
+            clip,
+          ),
+        )
+        .filter((rect): rect is SelectionRect => rect !== null)
+        .map((rect) => toLayerRect(rect, layer))
+        .sort((a, b) => a.top - b.top || a.left - b.left);
+
+      const lines: SelectionRect[] = [];
+      for (const rect of rects) {
+        const previous = lines.at(-1);
+        if (
+          previous &&
+          Math.abs(previous.top - rect.top) < 3 &&
+          rect.left <= previous.right + 8
+        ) {
+          previous.right = Math.max(previous.right, rect.right);
+          previous.bottom = Math.max(previous.bottom, rect.bottom);
+        } else {
+          lines.push({ ...rect });
+        }
+      }
+
+      document.documentElement.classList.add('selection-brush-active');
+      if (lines.length === 0) {
+        // Выделение живо, но целиком ушло под шапку / в закрытый аккордион — мазок прячем, native ::selection не возвращаем
+        group.replaceChildren();
+        return;
+      }
+
+      writeBrushPaths(group, lines.flatMap(makeBrushPaths));
+    };
+
+    const schedulePaint = () => {
+      if (scheduled) return;
+      scheduled = true;
+      frame = requestAnimationFrame(paint);
+    };
+
+    const followSelection = () => {
+      follow = 0;
+      const selection = document.getSelection();
+      paint();
+      if (selection && !selection.isCollapsed) {
+        follow = requestAnimationFrame(followSelection);
+      }
+    };
+
+    const startFollow = () => {
+      if (follow) return;
       follow = requestAnimationFrame(followSelection);
     };
 
     const onSelectionChange = () => {
-      updateBrush();
-      followSelection();
+      schedulePaint();
+      startFollow();
+    };
+
+    const onViewportChange = () => {
+      // Сразу после scroll: иначе мазок отстаёт на кадр и «висит», пока жест не закончится
+      paint();
+      startFollow();
     };
 
     document.addEventListener('selectionchange', onSelectionChange);
-    window.addEventListener('resize', updateBrush);
-    window.addEventListener('scroll', updateBrush, true);
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('scroll', onViewportChange, true);
+    window.visualViewport?.addEventListener('resize', onViewportChange);
+    window.visualViewport?.addEventListener('scroll', onViewportChange);
 
     return () => {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(follow);
       document.removeEventListener('selectionchange', onSelectionChange);
-      window.removeEventListener('resize', updateBrush);
-      window.removeEventListener('scroll', updateBrush, true);
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('scroll', onViewportChange, true);
+      window.visualViewport?.removeEventListener('resize', onViewportChange);
+      window.visualViewport?.removeEventListener('scroll', onViewportChange);
       document.documentElement.classList.remove('selection-brush-active');
     };
   }, []);
 
   return (
     <svg
+      ref={svgRef}
       className="selection-brush-layer"
-      viewBox={`0 0 ${viewport.width} ${viewport.height}`}
+      viewBox="0 0 1 1"
       preserveAspectRatio="none"
       width="100%"
       height="100%"
       aria-hidden="true"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        pointerEvents: 'none',
-      }}
     >
       <defs>
         <filter
@@ -1404,17 +1524,7 @@ function SelectionBrush() {
           />
         </filter>
       </defs>
-      <g filter="url(#selection-brush-soft)">
-        {paths.map((path, index) => (
-          <path
-            className={
-              path.kind === 'wisp' ? 'selection-brush-path selection-brush-path--wisp' : 'selection-brush-path'
-            }
-            d={path.d}
-            key={`${index}-${path.kind}-${path.d.slice(0, 48)}`}
-          />
-        ))}
-      </g>
+      <g ref={groupRef} filter="url(#selection-brush-soft)" />
     </svg>
   );
 }
@@ -1432,6 +1542,8 @@ function Router() {
     if (location !== '/podbor') rememberPodborReturn(location);
     applyRouteMeta(getRouteMeta(location, projects));
     trackPageView();
+    startVisitTrail();
+    noteVisit(location);
 
     const previous = prevLocation.current;
     prevLocation.current = location;
