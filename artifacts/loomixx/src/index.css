@@ -3531,7 +3531,12 @@ html.dark .podbor-detail__cover, html.dark .podbor-detail__shots img { backgroun
   z-index:91; width:min(920px, calc(100% - 28px)); max-width:920px; max-height:min(640px, calc(100dvh - 32px));
   padding:0; gap:0; overflow:hidden; border:0; border-radius:28px; background:transparent;
   box-shadow:0 28px 80px rgba(20,25,32,.28);
-  translate:none;
+  left:50%;
+  top:50%;
+  /* Tailwind v4 двигает диалог через translate; Lightning CSS на проде выкидывает translate:none как initial. */
+  --tw-translate-x:0px;
+  --tw-translate-y:0px;
+  translate:0 !important;
   transform:translate(-50%, -50%);
 }
 .discuss-dialog[data-state="open"] {

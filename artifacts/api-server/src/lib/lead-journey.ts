@@ -1,3 +1,5 @@
+import { formatChatHtml, formatChatPlain } from "./lead-chat-format";
+
 const PAGE_TITLES: Record<string, string> = {
   "/": "Главная",
   "/services": "Услуги",
@@ -26,6 +28,7 @@ const PAGE_TITLES: Record<string, string> = {
 const MAX_PAGES = 40;
 const MAX_LINKS = 40;
 const MAX_CHAT = 40;
+const MAX_CHAT_TEXT = 4000;
 const MAX_DWELL_MS = 30 * 60_000;
 
 export type JourneyPage = { path: string; title: string; dwellMs: number };
@@ -40,6 +43,15 @@ export type LeadJourney = {
 
 function clipText(value: unknown, max: number): string {
   return typeof value === "string" ? value.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, max) : "";
+}
+
+function clipChat(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/\r\n/g, "\n")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ")
+    .trim()
+    .slice(0, max);
 }
 
 function safePath(value: unknown): string {
@@ -113,7 +125,7 @@ export function parseLeadJourney(body: unknown): LeadJourney {
       if (!item || typeof item !== "object") continue;
       const row = item as Record<string, unknown>;
       if (row.role !== "user" && row.role !== "assistant") continue;
-      const text = clipText(row.text, 2000);
+      const text = clipChat(row.text, MAX_CHAT_TEXT);
       if (!text) continue;
       chat.push({ role: row.role, text });
       if (chat.length >= MAX_CHAT) break;
@@ -144,7 +156,9 @@ export function formatJourneyText(journey: LeadJourney): string {
   if (journey.chat.length) {
     lines.push("Переписка с Люмиком:");
     for (const item of journey.chat) {
-      lines.push(`${item.role === "user" ? "Клиент" : "Люмик"}: ${item.text}`);
+      lines.push("");
+      lines.push(`${item.role === "user" ? "Клиент" : "Люмик"}:`);
+      lines.push(formatChatPlain(item.text) || "—");
     }
   }
   return lines.join("\n");
@@ -178,8 +192,9 @@ export function formatJourneyHtml(journey: LeadJourney, escapeHtml: (value: stri
     blocks.push(`<p style="font:14px Arial,sans-serif;margin:10px 0 4px"><b>Переписка с Люмиком</b></p>`);
     for (const item of journey.chat) {
       const who = item.role === "user" ? "Клиент" : "Люмик";
+      const mine = item.role === "user";
       blocks.push(
-        `<p style="font:14px/1.55 Arial,sans-serif;margin:0 0 8px"><b>${who}:</b> ${escapeHtml(item.text)}</p>`,
+        `<div style="margin:0 0 10px;padding:10px 12px;border-radius:12px;background:${mine ? "#eef4ff" : "#f4f1e9"}"><div style="font:12px Arial,sans-serif;color:#667;margin:0 0 4px"><b>${who}</b></div><div style="font:14px/1.55 Arial,sans-serif;color:#202633">${formatChatHtml(item.text, escapeHtml) || "—"}</div></div>`,
       );
     }
   }

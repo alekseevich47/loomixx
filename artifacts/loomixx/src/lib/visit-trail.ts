@@ -3,6 +3,7 @@ const AI_HISTORY_KEY = 'loomixx-ai-history';
 const MAX_PAGES = 40;
 const MAX_LINKS = 40;
 const MAX_CHAT = 40;
+const MAX_CHAT_TEXT = 4000;
 const MAX_DWELL_MS = 30 * 60_000;
 
 export type VisitPage = { path: string; dwellMs: number };
@@ -153,7 +154,11 @@ function readChat(): VisitChat[] {
       const row = item as Record<string, unknown>;
       if (row.role !== 'user' && row.role !== 'assistant') continue;
       if (typeof row.text !== 'string') continue;
-      const text = row.text.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 2000);
+      const text = row.text
+        .replace(/\r\n/g, '\n')
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ')
+        .trim()
+        .slice(0, MAX_CHAT_TEXT);
       if (!text) continue;
       chat.push({ role: row.role, text });
     }
