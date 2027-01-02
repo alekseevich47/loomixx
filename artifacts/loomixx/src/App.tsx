@@ -369,7 +369,9 @@ function Header() {
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
+      if (event.key !== 'Escape') return;
+      if (document.querySelector('[data-testid="dialog-discuss"], [data-testid="status-discuss-success"], [data-testid="status-discuss-error"]')) return;
+      setMenuOpen(false);
     };
     const root = document.documentElement;
     const prevOverflow = root.style.overflow;
@@ -504,9 +506,7 @@ function Header() {
                     className="mobile-menu__cta"
                     data-testid="link-mobile-contact"
                     onClick={(event) => {
-                      const origin = event.currentTarget;
-                      setMenuOpen(false);
-                      openDiscussModal(origin);
+                      openDiscussModal(event.currentTarget);
                     }}
                   >
                     Обсудить проект
